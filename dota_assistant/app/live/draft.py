@@ -336,6 +336,8 @@ class DraftMixin:
         if gmap is None:
             self._grid_retry_at = time.monotonic() + 60
             return
+        if not gmap.plausible:                   # 出门装备页之类：不存（add_map 也会拒），隔一会儿再试
+            self._grid_retry_at = time.monotonic() + 10
         self.grid.add_map(gmap)
 
     def _ids(self, ids) -> list[Hero]:

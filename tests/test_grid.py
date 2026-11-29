@@ -189,6 +189,89 @@ class BanWatcherTest(unittest.TestCase):
             i = min(range(len(boxes)), key=lambda i: abs(boxes[i][0] - x) + abs(boxes[i][1] - y))
             self.assertEqual(gmap.heroes[i], hid)
 
+    def test_wrong_cell_positions_repaired(self):
+        """存的图格子位置本身错了（2026-11-27：少了几格、多了以前布局留下的假格子，matches 九成对得上照用，
+        被禁的英雄落在图里没有的格子上就漏报）：多出来的格子连续几秒都在、认得出是谁，就按这一帧修图——
+        加上缺的格子（变暗的在图里缺的英雄里挑），删掉压在真格子上 / 只是背景的假格子"""
+        clock = [100.0]
+        w = grid.BanWatcher(TMP / f"maps-{id(self)}-fix.json", bank_factory=lambda: grid.GridBank(BANK_DIR), min_cells=20,
+                            shot_dir=TMP / f"shots-{id(self)}-fix", clock=lambda: clock[0])
+        clean, _ = screen()
+        good = w.build(clean, grid.find_cells(clean))
+        boxes = good.boxes()
+        lost = [i for i, b in enumerate(boxes) if b[1] == max(c[1] for c in boxes)][:3]   # 最后一排少 3 格
+        hid = [good.heroes[i] for i in lost]
+        keep = [i for i in range(len(boxes)) if i not in lost]
+        lost_box = boxes[lost[0]]
+        fake = [(600, 300, 41, 71), (lost_box[0] + 10, lost_box[1] + 20, 30, 40)]   # 一格在背景上，一格压在真格子上
+        cells = [boxes[i] for i in keep] + fake
+        H, W = clean.shape[:2]
+        broken = grid.GridMap([(x / W, y / H, w_ / W, h / H) for x, y, w_, h in cells],
+                              [good.heroes[i] for i in keep] + [hid[0], None], [0.9] * len(cells), (W, H), True, good.scale)
+        w.add_map(broken)
+        img, _ = screen(bans=(hid[1], 5))
+        self.assertTrue(w.update(img))
+        self.assertEqual(w.bans, {5})                     # 修之前：缺的那格禁了报不出来
+        self.assertEqual(len(grid.load_maps(w.path)[0].cells), len(cells))
+        for _ in range(grid.EXTRA_FRAMES):
+            clock[0] += 1.5
+            w.update(img)
+        fixed = grid.load_maps(w.path)[0]
+        self.assertEqual(len(fixed.cells), len(boxes))
+        for i, b in enumerate(boxes):
+            k = grid._land(fixed.boxes(), b)
+            self.assertIsNotNone(k, b)
+            self.assertEqual(fixed.heroes[k], good.heroes[i], b)
+        self.assertEqual(w.bans, {5, hid[1]})
+        self.assertTrue(list(w.shot_dir.glob("*-修格子.png")))
+
+    def test_transient_extra_boxes_do_not_repair(self):
+        """多出来的框只出现一两帧（放大卡片、过场动画）：不修图"""
+        clock = [100.0]
+        w = grid.BanWatcher(TMP / f"maps-{id(self)}-tr.json", bank_factory=lambda: grid.GridBank(BANK_DIR), min_cells=20,
+                            clock=lambda: clock[0])
+        clean, _ = screen()
+        good = w.build(clean, grid.find_cells(clean))
+        boxes = good.boxes()
+        H, W = clean.shape[:2]
+        part = grid.GridMap(good.cells[:-1], good.heroes[:-1], good.scores[:-1], (W, H), True, good.scale)
+        w.add_map(part)
+        for k in range(6):
+            clock[0] += 1.5
+            w.update(clean, boxes if k % 2 else boxes[:-1])   # 隔一帧才找到这一格
+        self.assertEqual(len(grid.load_maps(w.path)[0].cells), len(boxes) - 1)
+
+    def test_rearranged_row_dimmed_cells_reassigned(self):
+        """一排英雄顺序变了、其中几格已经变暗（2026-11-28 新分类那排：禁用的格子还留着旧顺序记的英雄，漏报 + 多报）：
+        没变暗的格子按长相改过来，变暗的在「这一排没对上的英雄」里按灰度重认；先前按错的标签报的禁用撤掉"""
+        clock = [100.0]
+        w = grid.BanWatcher(TMP / f"maps-{id(self)}-row.json", bank_factory=lambda: grid.GridBank(BANK_DIR), min_cells=20,
+                            shot_dir=TMP / f"shots-{id(self)}-row", clock=lambda: clock[0])
+        clean, _ = screen()
+        w.add_map(w.build(clean, grid.find_cells(clean)))
+        w.reset()
+        order = list(ARTS)
+        order[24:30] = order[27:30] + order[24:27]          # 最后一排前后两半对调
+        bans = (order[24], order[28], 3)                      # 两个落在换了位置的格子上
+        img, _ = screen(bans=bans, order=order)
+        for _ in range(4):
+            clock[0] += 1.0
+            w.update(img)
+        self.assertEqual(w.bans, set(bans))
+        self.assertEqual(grid.load_maps(w.path)[0].heroes[:30], order)
+        self.assertTrue(list(w.shot_dir.glob("*-重认变暗.png")))
+
+    def test_implausible_map_not_saved(self):
+        """认不出一半英雄的图（出门装备页之类被当成网格）不存，存过的读的时候也扔掉"""
+        w = grid.BanWatcher(TMP / f"maps-{id(self)}-junk.json", bank_factory=lambda: grid.GridBank(BANK_DIR), min_cells=20)
+        clean, _ = screen()
+        good = w.build(clean, grid.find_cells(clean))
+        junk = grid.GridMap(good.cells, [None] * 20 + good.heroes[20:], good.scores, good.size, True, good.scale)
+        w.add_map(junk)
+        self.assertEqual(w.maps, [])
+        grid.save_maps([junk, good], w.path)
+        self.assertEqual(len(grid.load_maps(w.path)), 1)
+
     def test_not_a_grid(self):
         w = grid.BanWatcher(TMP / "none.json", bank_factory=lambda: grid.GridBank(BANK_DIR), min_cells=20)
         blank = np.full((1080, 1920, 3), 30, np.uint8)

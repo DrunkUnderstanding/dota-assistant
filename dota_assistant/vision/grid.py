@@ -39,6 +39,10 @@ WRONG_GAP = 0.15     # 核对旧图：别的英雄比记的英雄高出这么多
 REVIEW_PER_FRAME = 10   # 核对时一帧最多拿几格和所有英雄比（一格约 40 毫秒）
 COVERED_BG = 0.3     # 格子左右的缝里网格背景占比都低于这个算被盖住（正常 ≥ 0.5，卡片盖着的 0~0.25）
 REVIEW_RETRY = 3.0   # 比过没认出的格子（鼠标停在上面、卡片盖着之类），隔几秒再试
+DIRTY_WAIT = 8.0     # 排列变了的那一排，等没变暗的格子都核对完再重认变暗的；最多等这么久（卡片一直盖着之类）
+EXTRA_FRAMES = 3     # 图里没有的格子连续看到几帧……
+EXTRA_SECONDS = 3.0  # ……而且前后跨了几秒，才算图的格子位置错了（放大卡片、过场动画会临时多出几格）
+FLAT_STD = 3.0       # 图里的格子灰度标准差低于这个 = 那里只是平滑背景，不是格子（真格子变暗了也 ≥ 5）
 
 Box = tuple[int, int, int, int]       # 像素 x, y, w, h
 Rect = tuple[float, float, float, float]   # 占屏幕比例
@@ -91,6 +95,21 @@ def _snap(boxes: list[Box]) -> list[Box]:
 
 def _overlap(a: Box, b: Box) -> bool:
     return not (a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1])
+
+
+def _land(cells: list[Box], b: Box) -> int | None:
+    """b 落在 cells 的哪一格上（左上角差不多、宽差不多）；都不是返回 None"""
+    if not cells:
+        return None
+    old = np.array(cells)
+    d = np.abs(old[:, :2] - b[:2]).max(axis=1)
+    k = int(np.argmin(d))
+    return k if d[k] <= max(4, old[k, 2] * 0.25) and abs(old[k, 2] - b[2]) <= max(4, b[2] * 0.15) else None
+
+
+def _aligned(b: Box, cells: list[Box]) -> bool:
+    """b 和图里某一排格子一样大、底边对齐（放大卡片、过场动画里多认出来的框一般大小不对、对不齐）"""
+    return any(abs(c[2] - b[2]) <= 3 and abs(c[3] - b[3]) <= 5 and abs(c[1] + c[3] - b[1] - b[3]) <= 4 for c in cells)
 
 
 def _fill(boxes: list[Box], img: np.ndarray, bg: np.ndarray, roi: np.ndarray) -> list[Box]:
@@ -157,16 +176,18 @@ class GridBank:
         return float(np.median(votes))
 
     def scores(self, img: np.ndarray, boxes: list[Box], dimmed: list[bool] | None = None,
-               scales: tuple[float, ...] = SCALES) -> np.ndarray:
+               scales: tuple[float, ...] = SCALES, ids: list[int] | None = None) -> np.ndarray:
         """[格子, 英雄] 相似度。格子是网格图居中裁的一段（实测网格图宽 ≈ 格子宽 ×1.2~1.26），
         模板缩到这几个宽度再滑动找最好的位置。只取格子中段：顶上有涨跌三角，底下有等级数字和图标。
         变暗的格子（禁用 / 已选）蒙了一层灰、压了红斜线：改用灰度比，并把斜线附近的像素遮掉。"""
-        out = np.zeros((len(boxes), len(self.ids)), np.float32)
+        cols = list(range(len(self.ids))) if ids is None else [self.ids.index(h) for h in ids]
+        out = np.zeros((len(boxes), len(cols)), np.float32)
         for i, box in enumerate(boxes):
             t, mask = _patch(img, box, bool(dimmed and dimmed[i]))
             for f in scales:
-                for j, v in enumerate(self.scaled(int(round(box[2] * f)))):
-                    out[i, j] = max(out[i, j], _match(t, mask, v))
+                arts = self.scaled(int(round(box[2] * f)))
+                for c, j in enumerate(cols):
+                    out[i, c] = max(out[i, c], _match(t, mask, arts[j]))
         return out
 
     def score(self, img: np.ndarray, box: Box, hero_id: int, scales: tuple[float, ...] = SCALES) -> float:
@@ -184,9 +205,17 @@ def _patch(img: np.ndarray, box: Box, dimmed: bool) -> tuple[np.ndarray, np.ndar
     t = img[y + int(h * .12):y + int(h * .70), x + 3:x + w - 3]
     if not dimmed:
         return t, None
-    f = t.astype(np.int16)
-    red = f[..., 2] - f[..., 1]
-    mask = cv2.erode((red < np.median(red) + 8).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    strength, top, bot = _slash_line(img, box)
+    if strength >= SLASH_MIN:
+        # 有红斜线：沿找到的那条线遮掉一条带子。按「比中位数红」遮，小格子（41 宽）禁用整格都偏红，
+        # 能遮掉一大半，认对的只有六成（2026-11-28 拿历史截图量的），按线遮七成多
+        yy, xx = np.mgrid[y + int(h * .12):y + int(h * .70), x + 3:x + w - 3]
+        line = x + (top + (bot - top) * (yy - y) / h) * w
+        mask = (np.abs(xx - line) > 5).astype(np.float32)
+    else:
+        f = t.astype(np.int16)
+        red = f[..., 2] - f[..., 1]
+        mask = cv2.erode((red < np.median(red) + 8).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
     return cv2.cvtColor(t, cv2.COLOR_BGR2GRAY), mask
 
 
@@ -201,7 +230,8 @@ def _match(t: np.ndarray, mask: np.ndarray | None, v: np.ndarray) -> float:
     return float(r.max())
 
 
-def assign(scores: np.ndarray, ids: list[int], later: list[bool] | None = None) -> list[tuple[int | None, float]]:
+def assign(scores: np.ndarray, ids: list[int], later: list[bool] | None = None,
+           floor: float | None = None) -> list[tuple[int | None, float]]:
     """每个英雄只出现一次：反复取全局最高分的（格子, 英雄）。低于 MIN_SCORE 的格子不认。
     later = 哪些格子最后再分（变暗的格子分数普遍低，先让清楚的格子把英雄认领走，剩下的再给它们挑）。"""
     out: list[tuple[int | None, float]] = [(None, 0.0)] * len(scores)
@@ -213,7 +243,7 @@ def assign(scores: np.ndarray, ids: list[int], later: list[bool] | None = None) 
         m[:, sorted(taken)] = -1
         for _ in range(min(m.shape)):
             i, j = np.unravel_index(int(np.argmax(m)), m.shape)
-            if m[i, j] < (MIN_SCORE_DIM if phase else MIN_SCORE):
+            if m[i, j] < (floor if floor is not None else MIN_SCORE_DIM if phase else MIN_SCORE) or m[i, j] < -0.5:
                 break
             out[i] = (ids[j], float(m[i, j]))
             taken.add(j)
@@ -274,13 +304,15 @@ class GridMap:
         H, W = img.shape[:2]
         if tuple(self.size) != (W, H) or not self.cells or len(boxes) < len(self.cells) * 0.7:
             return False
-        old = np.array(self.boxes(img))
-        hits = 0
-        for x, y, w, h in boxes:
-            d = np.abs(old[:, :2] - (x, y)).max(axis=1)
-            k = int(np.argmin(d))
-            hits += d[k] <= max(4, old[k, 2] * 0.25) and abs(old[k, 2] - w) <= max(4, w * 0.15)
+        old = self.boxes(img)
+        hits = sum(_land(old, b) is not None for b in boxes)
         return hits >= len(boxes) * 0.9
+
+    @property
+    def plausible(self) -> bool:
+        """一大半格子认出了英雄。选完人进了出门装备页，GSI 还是选人阶段，装备格子也会被当成网格建图
+        （2026-11-28 存下过「90 格认出 26 个」之类的图），那种图认不出几个英雄"""
+        return sum(h is not None for h in self.heroes) >= len(self.cells) * 0.5
 
     def boxes(self, img: np.ndarray | None = None) -> list[Box]:
         W, H = self.size if img is None else (img.shape[1], img.shape[0])
@@ -326,7 +358,8 @@ def load_maps(path: Path = GRID_PATH) -> list[GridMap]:
     if not path.exists():
         return []
     try:
-        return [GridMap.from_json(m) for m in json.loads(path.read_text(encoding="utf-8"))]
+        maps = [GridMap.from_json(m) for m in json.loads(path.read_text(encoding="utf-8"))]
+        return [m for m in maps if m.plausible]
     except (ValueError, KeyError, TypeError):
         log.warning("网格布局文件坏了，重建：%s", path)
         return []
@@ -347,13 +380,18 @@ def dimness(img: np.ndarray, box: Box) -> float:
 
 def slash(img: np.ndarray, box: Box) -> float:
     """右上 → 左下的直线上，红色程度（R−G）比两侧高多少；只看中段，避开顶上的三角和底下的数字"""
+    return _slash_line(img, box)[0]
+
+
+def _slash_line(img: np.ndarray, box: Box) -> tuple[float, float, float]:
+    """(红多少, 斜线在格子顶上的 x 比例, 在格子底下的 x 比例)"""
     x, y, w, h = box
     c = img[y:y + h, x:x + w].astype(np.float32)
     if c.shape[0] < h or c.shape[1] < w:
-        return 0.0
+        return 0.0, 0.0, 0.0
     red = c[..., 2] - c[..., 1]
     ys = np.arange(int(h * .12), int(h * .72))
-    best = 0.0
+    best = (0.0, 0.0, 0.0)
     for top in np.linspace(0.6, 1.0, 9):
         for bot in np.linspace(-0.1, 0.3, 9):
             xs = (top + (bot - top) * ys / h) * w
@@ -363,7 +401,8 @@ def slash(img: np.ndarray, box: Box) -> float:
             xi, yi = xs[ok].astype(int), ys[ok]
             on = np.median(red[yi, xi])
             off = (np.median(red[yi, xi - 5]) + np.median(red[yi, xi + 5])) / 2
-            best = max(best, float(on - off))
+            if on - off > best[0]:
+                best = (float(on - off), float(top), float(bot))
     return best
 
 
@@ -418,8 +457,9 @@ class BanWatcher:
     给了 shot_dir 的话，禁用有变化、改了图时把这一帧和每格认成谁存下来（shots/grid/），事后好查。"""
 
     def __init__(self, path: Path = GRID_PATH, bank_factory=GridBank, min_cells: int = MIN_CELLS,
-                 shot_dir: Path | None = None):
+                 shot_dir: Path | None = None, clock: Callable[[], float] = time.monotonic):
         self.path = path
+        self.clock = clock                      # 测试里换成假时钟
         self.min_cells = min_cells
         self.shot_dir = shot_dir
         self.name: Callable[[int], str] = str     # 英雄 id → 名字（只给日志用，Live 换成中文名）
@@ -434,10 +474,14 @@ class BanWatcher:
         self._seen: set[int] = set()            # 这局核对过的格子（没变暗时对上了 / 改过了）
         self._retry: dict[int, float] = {}      # 和所有英雄比过、没认出的格子：到这个时间再试
         self._unknown: set[int] = set()         # 这局报过「有红斜线但不知道是谁」的格子
+        self._dirty: dict[int, float] = {}      # 这局 review 改过 / 清空过的格子 → 什么时候改的：它们那一排变暗的格子要重认（fix_dimmed）
+        self._ban_src: dict[int, int] = {}      # 英雄 → 在哪张图（id）上报的禁用 / 已选
+        self._extra_of: int | None = None       # 下面这项是哪张图（id）的
+        self._extra: list[dict] = []            # 找得到、图里却没有的格子：box / first（第一次看到）/ n（连续几帧）/ hero / retry
 
     def reset(self) -> None:
-        self.bans, self.taken = set(), set()
-        self._reviewing, self._seen, self._retry, self._unknown = None, set(), {}, set()
+        self.bans, self.taken, self._ban_src = set(), set(), {}
+        self._reviewing, self._seen, self._retry, self._unknown, self._dirty = None, set(), {}, set(), {}
 
     def bank(self) -> GridBank:
         if self._bank is None:
@@ -469,11 +513,15 @@ class BanWatcher:
         return GridMap.build(img, bank, boxes)
 
     def add_map(self, gmap: GridMap) -> None:
+        if not gmap.plausible:
+            log.info("选人网格：这张图 %d 格只认出 %d 个英雄，不像选人网格，不存", len(gmap.cells),
+                     sum(h is not None for h in gmap.heroes))
+            return
         dummy = np.zeros((gmap.size[1], gmap.size[0], 1), np.uint8)
         self.maps = [m for m in self.maps if not m.matches(dummy, gmap.boxes())][-(MAX_MAPS - 1):] + [gmap]
         save_maps(self.maps, self.path)
 
-    def review(self, img: np.ndarray, gmap: GridMap) -> bool:
+    def review(self, img: np.ndarray, gmap: GridMap, found: list[Box] | None = None) -> bool:
         """核对 / 补认这张图（每帧调；只看这局还没核对过的、没变暗的格子）：
         - 记的英雄对得上（≥ MIN_SCORE）：这格这局不用再看；
         - 对不上 / 没认出：和所有英雄比，另一个英雄 ≥ MIN_SCORE 且高出 WRONG_GAP 就改成它；
@@ -482,13 +530,17 @@ class BanWatcher:
           建图那一帧鼠标停在某个英雄上，放大的卡片盖住周围 3×3 格，这几格都认不出（2026-11-07 殁境神蚀者）。
           认不出的隔 REVIEW_RETRY 秒再试（等卡片挪开）。
         - 被放大的卡片盖住的格子（covered）这一帧不看；
-        - 变暗的格子没法认（灰度比很不准），留着以前记的；清空以后只剩一格变暗的空着、图里也只缺一个英雄，就是它。
+        - 变暗的格子没法单独认（灰度比很不准），留着以前记的；清空以后只剩一格变暗的空着、图里也只缺一个英雄，就是它。
+          这一排有格子改过的话，变暗的格子交给 fix_dimmed 在一小撮候选里重认。
+        - 给了 found（这一帧找到的格子）：这一帧找不到的格子不看。图的格子位置错了时，多出来的假格子压在真格子上
+          也能认出半张脸，2026-11-27 就把全能骑士从真格子挪到了假格子上。
         返回 False = 核对的格子一大半对不上：多半是别的布局碰巧格子位置像，扔掉这张图（draft 那边会重建）。"""
         if self._reviewing != id(gmap):
-            self._reviewing, self._seen, self._retry, self._unknown = id(gmap), set(), {}, set()
-        bank, boxes, now, bg = self.bank(), gmap.boxes(img), time.monotonic(), background(img)
+            self._reviewing, self._seen, self._retry, self._unknown, self._dirty = id(gmap), set(), {}, set(), {}
+        bank, boxes, now, bg = self.bank(), gmap.boxes(img), self.clock(), background(img)
         clear = [i for i in range(len(boxes))
-                 if i not in self._seen and dimness(img, boxes[i]) >= DIM_STD and not covered(bg, boxes[i])]
+                 if i not in self._seen and dimness(img, boxes[i]) >= DIM_STD and not covered(bg, boxes[i])
+                 and (found is None or _land(found, boxes[i]) is not None)]
         if not clear:
             return True
         if gmap.scale is None:                 # 2026-11-06 以前存的图没记缩放：取大多数格子最像的那个
@@ -523,8 +575,10 @@ class BanWatcher:
                 continue
             if other is not None:
                 gmap.heroes[other], gmap.scores[other] = None, 0.0
+                self._dirty.setdefault(other, now)
             gmap.heroes[i], gmap.scores[i] = h, round(best, 3)
             self._seen.add(i)
+            self._dirty.setdefault(i, now)
             fixed.append(f"第 {i} 格 {self.name(old) if old else '没认出'}（{own:.2f}）→ {self.name(h)}（{best:.2f}）"
                          + (f"，第 {other} 格清空" if other is not None else ""))
         holes = [i for i, h in enumerate(gmap.heroes)
@@ -538,6 +592,161 @@ class BanWatcher:
             save_maps(self.maps, self.path)
             self.save_shot(img, gmap, "改图")
         return True
+
+    def fix_dimmed(self, img: np.ndarray, gmap: GridMap) -> list[int]:
+        """英雄排列变了的那一排，重认变暗的格子（2026-11-28 实战：新分类那排顺序变了，review 改对了没变暗的 9 格，
+        变暗的（禁用）还留着旧顺序记的英雄，漏了幻影长矛手、多报了主宰）。变暗的格子和 127 个英雄比灰度太不准，
+        但候选可以缩到很少：这一排变暗、这局没核对过的格子原来记的英雄 + 图里哪儿都没有的英雄，去掉这局已经在
+        没变暗的格子上对上的。一般就剩两三个，按灰度比分给这几格（候选和格子一样多时全分出去）。
+        要等这一排没变暗的格子都核对过（对上 / 比过没认出）、也没被卡片盖住才认（最多等 DIRTY_WAIT 秒，之后盖住的格子跳过），
+        认完这一排就不再看，除非 review 又改了它。
+        返回改了标签的格子原来记的英雄（调用方把它们从禁用 / 已选里撤掉，按新标签重算）。"""
+        if not self._dirty:
+            return []
+        bank, boxes, bg, now = self.bank(), gmap.boxes(img), background(img), self.clock()
+        dim = [dimness(img, b) < DIM_STD for b in boxes]
+        hidden = [covered(bg, b) for b in boxes]
+        confirmed = {gmap.heroes[j] for j in self._seen}
+        changed: list[int] = []
+        for k in sorted(self._dirty):
+            if k not in self._dirty:
+                continue
+            row = [i for i in range(len(boxes)) if _aligned(boxes[i], [boxes[k]])]
+            waited = now - min(self._dirty.get(i, now) for i in row) >= DIRTY_WAIT
+            if not waited and (any(hidden[i] for i in row) or any(
+                    not dim[i] and i not in self._seen and i not in self._retry for i in row)):
+                continue                        # 这一排还没核对完：等
+            for i in row:
+                self._dirty.pop(i, None)
+            suspects = [i for i in row if dim[i] and not hidden[i] and i not in self._seen]
+            missing = set(bank.ids) - {h for h in gmap.heroes if h is not None}
+            cand = sorted(({gmap.heroes[i] for i in suspects} | missing) - confirmed - {None})
+            if not suspects or not cand:
+                continue
+            s = bank.scores(img, [boxes[i] for i in suspects], [True] * len(suspects), scales=(gmap.scale or SCALES[1],),
+                            ids=cand)
+            floor = -1.0 if len(cand) <= len(suspects) else MIN_SCORE_DIM
+            picked = assign(s, cand, None, floor=floor)
+            new = {i: h for i, (h, _) in zip(suspects, picked)}
+            if all(new[i] == gmap.heroes[i] for i in suspects):
+                continue
+            note = []
+            for i, (h, sc) in zip(suspects, picked):
+                old = gmap.heroes[i]
+                if h == old:
+                    continue
+                if old is not None:
+                    changed.append(old)
+                gmap.heroes[i], gmap.scores[i] = h, round(sc, 3)
+                self._unknown.discard(i)
+                note.append(f"第 {i} 格 {self.name(old) if old else '没认出'} → {self.name(h) if h else '没认出'}（{sc:.2f}）")
+            log.info("选人网格：这一排英雄排列变了，变暗的格子在 %s 里重认：%s",
+                     "、".join(self.name(h) for h in cand), "；".join(note))
+            save_maps(self.maps, self.path)
+            self.save_shot(img, gmap, "重认变暗")
+        return changed
+
+    def check_cells(self, img: np.ndarray, gmap: GridMap, boxes: list[Box]) -> GridMap:
+        """核对图的格子位置（每帧调）。图的格子位置本身可能是错的（2026-11-27：旧图新分类那排少了 4 个大格子、
+        多一串以前布局留下的小格子，`matches` 只要九成对得上就照用，被禁的英雄落在图里没有的格子上就漏报）。
+        这一帧找到、图里却没有的格子，和某一排一样大、底边对齐、没被卡片盖住，连续 EXTRA_FRAMES 帧、
+        跨 EXTRA_SECONDS 秒都在，其中至少一格认得出是谁（没变暗、≥ MIN_SCORE、比第二名高 WRONG_GAP），
+        而且这一帧干净（没有别的多出来的框、没有被盖住的格子）：按这一帧修图（repair）。返回修过的图或原图。"""
+        if self._extra_of != id(gmap):
+            self._extra_of, self._extra = id(gmap), []
+        old = gmap.boxes(img)
+        extra = [b for b in boxes if _land(old, b) is None]
+        if not extra:
+            self._extra = []
+            return gmap
+        bg, now, bank = background(img), self.clock(), self.bank()
+        clean = not any(covered(bg, b) for b in boxes)
+        seen = []
+        for b in extra:
+            if covered(bg, b) or not _aligned(b, old):
+                clean = False
+                continue
+            k = _land([e["box"] for e in self._extra], b)
+            e = self._extra[k] if k is not None else {"first": now, "n": 0, "hero": None, "retry": 0.0}
+            e["box"], e["n"] = b, e["n"] + 1
+            if e["hero"] is None and now >= e["retry"] and dimness(img, b) >= DIM_STD:
+                s = bank.scores(img, [b], scales=(gmap.scale or SCALES[1],))[0]
+                j1, j2 = np.argsort(-s)[:2]
+                if s[j1] >= MIN_SCORE and s[j1] - s[j2] >= WRONG_GAP:
+                    e["hero"] = bank.ids[j1]
+                else:
+                    e["retry"] = now + REVIEW_RETRY
+            seen.append(e)
+        self._extra = seen                      # 这一帧没看到的就不算连续了
+        if not (clean and seen and any(e["hero"] for e in seen)
+                and all(e["n"] >= EXTRA_FRAMES and now - e["first"] >= EXTRA_SECONDS for e in seen)):
+            return gmap
+        fixed = self.repair(img, gmap, boxes, {e["box"]: e["hero"] for e in seen})
+        if fixed is None:
+            return gmap
+        self.maps = [fixed if m is gmap else m for m in self.maps]
+        save_maps(self.maps, self.path)
+        self._reviewing, self._extra_of, self._extra = None, id(fixed), []
+        self.save_shot(img, fixed, "修格子")
+        return fixed
+
+    def repair(self, img: np.ndarray, gmap: GridMap, boxes: list[Box], heroes: dict[Box, int | None]) -> GridMap | None:
+        """按这一帧找到的格子修图：对得上的格子留着原来记的英雄；新格子用认出来的英雄（heroes），
+        变暗认不了的在图里缺的英雄里按灰度比；图里有、这一帧没找到的格子，压在新格子上或者只是平滑背景（假格子）就删，
+        别的留着（变暗的格子有时找不到）。新格子认出的英雄原来记在别的格子上：那格清空，等 review 重认；
+        那格这局已经核对过、对得上的话，说明多出来的框是假的，不修（返回 None）。"""
+        old = gmap.boxes(img)
+        cells: list[Box] = []
+        ids: list[int | None] = []
+        scores: list[float] = []
+        src: list[int | None] = []              # 每格来自旧图的哪一格（None = 新格子）
+        for b in boxes:
+            k = _land(old, b)
+            if k is not None and k in src:
+                k = None
+            cells.append(b)
+            ids.append(gmap.heroes[k] if k is not None else None)
+            scores.append(gmap.scores[k] if k is not None else 0.0)
+            src.append(k)
+        dropped = []
+        for k, o in enumerate(old):
+            if k in src:
+                continue
+            if any(_overlap(o, b) for b in boxes) or dimness(img, o) < FLAT_STD:
+                dropped.append(k)
+                continue
+            cells.append(o)
+            ids.append(gmap.heroes[k])
+            scores.append(gmap.scores[k])
+            src.append(k)
+        new = [i for i, k in enumerate(src) if k is None]
+        for i in new:
+            h = heroes.get(cells[i])
+            if h is None:
+                continue
+            if h in ids:
+                j = ids.index(h)
+                if src[j] is not None and self._reviewing == id(gmap) and src[j] in self._seen:
+                    log.info("选人网格：多出来的格子（%d, %d）像%s，可它已经在第 %d 格对上了，不修图",
+                             cells[i][0], cells[i][1], self.name(h), src[j])
+                    return None
+                ids[j], scores[j] = None, 0.0
+            ids[i] = h
+        bank = self.bank()
+        dim_new = [i for i in new if ids[i] is None and dimness(img, cells[i]) < DIM_STD]
+        missing = [h for h in bank.ids if h not in ids]
+        if dim_new and missing:
+            s = bank.scores(img, [cells[i] for i in dim_new], [True] * len(dim_new), scales=(gmap.scale or SCALES[1],))
+            s = s[:, [bank.ids.index(h) for h in missing]]
+            for i, (h, sc) in zip(dim_new, assign(s, missing, [True] * len(dim_new))):
+                ids[i], scores[i] = h, round(sc, 3)
+        H, W = img.shape[:2]
+        fixed = GridMap([(x / W, y / H, w / W, h / H) for x, y, w, h in cells], ids, scores, (W, H), gmap.clean, gmap.scale)
+        log.info("选人网格：图的格子位置不对，修好了：加了 %d 格（%s），删了 %d 格（%s）", len(new),
+                 "、".join(f"({cells[i][0]}, {cells[i][1]}) {self.name(ids[i]) if ids[i] else '没认出'}" for i in new),
+                 len(dropped), "、".join(f"({old[k][0]}, {old[k][1]})" + (f" {self.name(gmap.heroes[k])}" if gmap.heroes[k] else "")
+                                       for k in dropped) or "无")
+        return fixed
 
     def save_shot(self, img: np.ndarray, gmap: GridMap, why: str) -> None:
         """存这一帧 + 每格认成谁（英雄 id、变暗程度、红斜线），文件名带时间和原因"""
@@ -560,10 +769,16 @@ class BanWatcher:
         if len(boxes) < self.min_cells:
             return None
         gmap = self.find_map(img, boxes)
-        if gmap is None or not self.review(img, gmap):
+        if gmap is None:
+            return None
+        gmap = self.check_cells(img, gmap, boxes)
+        if not self.review(img, gmap, boxes):
             return None
         self.last_map = gmap
         before = (set(self.bans), set(self.taken))
+        for old in self.fix_dimmed(img, gmap):          # 改了标签的格子：原来报的英雄先撤掉，下面按新标签重新算
+            self.bans.discard(old)
+            self.taken.discard(old)
         for i, s in enumerate(states(img, gmap)):
             if s.hero_id is None:
                 if s.banned and i not in self._unknown:
@@ -573,8 +788,14 @@ class BanWatcher:
                 continue
             if s.banned:
                 self.bans.add(s.hero_id)
+                self._ban_src[s.hero_id] = id(gmap)
             elif s.taken and s.hero_id not in self.bans:
                 self.taken.add(s.hero_id)
+                self._ban_src[s.hero_id] = id(gmap)
+            elif not s.hidden and not s.taken and i in self._seen and self._ban_src.get(s.hero_id) == id(gmap):
+                # 这局核对过、明明没变暗：前面按错的标签报过它的话撤掉（2026-11-28 排列变了，主宰被当成禁用报了）
+                self.bans.discard(s.hero_id)
+                self.taken.discard(s.hero_id)
         if self.bans != before[0]:
             self.save_shot(img, gmap, "禁用")
         return (self.bans, self.taken) != before
