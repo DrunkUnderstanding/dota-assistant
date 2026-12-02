@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dota 2 新手测验</title>
+<style>
+:root{color-scheme:light;
+  --page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;
+  --border:rgba(11,11,11,.12);--wash:rgba(11,11,11,.04);--accent:#2a78d6;--accent-wash:rgba(42,120,214,.10);
+  --ok:#006300;--ok-wash:rgba(0,99,0,.08);--bad:#d03b3b;--bad-wash:rgba(208,59,59,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;
+  --border:rgba(255,255,255,.12);--wash:rgba(255,255,255,.05);--accent:#3987e5;--accent-wash:rgba(57,135,229,.16);
+  --ok:#0ca30c;--ok-wash:rgba(12,163,12,.12);--bad:#e66767;--bad-wash:rgba(230,103,103,.12)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;
+  --border:rgba(255,255,255,.12);--wash:rgba(255,255,255,.05);--accent:#3987e5;--accent-wash:rgba(57,135,229,.16);
+  --ok:#0ca30c;--ok-wash:rgba(12,163,12,.12);--bad:#e66767;--bad-wash:rgba(230,103,103,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 96px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+.sub{margin:6px 0 0;color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.who input{font:inherit;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--page);color:var(--ink);width:180px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.toc a{font-size:13px;padding:3px 10px;border:1px solid var(--border);border-radius:999px;color:var(--ink2);text-decoration:none;background:var(--page)}
+.toc a:hover{background:var(--wash)}
+.toc a b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;margin-left:4px}
+.q .hd{display:flex;gap:10px;align-items:flex-start}
+.q .no{flex:none;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;min-width:1.8em}
+.q .text{font-weight:600;min-width:0}
+.ics{display:flex;gap:6px;margin:8px 0 0 2.4em;flex-wrap:wrap}
+.ics i{display:block;height:32px;border-radius:4px;background-size:cover;background-position:center;background-color:var(--grid)}
+.ics i.it{width:44px}.ics i.he{width:57px}
+.sec{margin:10px 0 -4px;font-size:16px;font-weight:700;scroll-margin-top:12px}
+.sec small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+.opts{display:flex;flex-direction:column;gap:6px;margin:10px 0 0 2.4em}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:var(--page)}
+.opt:hover{background:var(--wash)}
+.opt input{margin:3px 0 0;accent-color:var(--accent)}
+.opt .l{font-weight:700;color:var(--muted);flex:none}
+.opt.sel{border-color:var(--accent);background:var(--accent-wash)}
+.done .opt{cursor:default}
+.done .opt:hover{background:var(--page)}
+.opt.right{border-color:var(--ok);background:var(--ok-wash)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-wash)}
+.opt .mk{margin-left:auto;font-size:12px;font-weight:700;white-space:nowrap}
+.opt.right .mk{color:var(--ok)}.opt.wrong .mk{color:var(--bad)}
+.why{display:none;margin:10px 0 0 2.4em;padding:8px 10px;border-left:3px solid var(--grid);color:var(--ink2);font-size:14px}
+.done .why{display:block}
+.q.ok{border-color:var(--ok)}.q.no-ans,.q.bad{border-color:var(--bad)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 16px}
+.bar .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.prog{color:var(--ink2);font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;padding:8px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--surface);cursor:pointer}
+button.ghost{background:none;color:var(--ink)}
+.result{display:none;text-align:center}
+.result.show{display:block}
+.score{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.score small{font-size:18px;color:var(--muted);font-weight:600}
+.rate{font-size:17px;font-weight:600;margin-top:4px}
+.meta{color:var(--ink2);margin-top:6px;font-size:14px}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:12px;text-align:left}
+.secs div{padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;display:flex;justify-content:space-between;gap:8px;background:var(--page)}
+.secs b{font-variant-numeric:tabular-nums}
+.foot{color:var(--muted);font-size:13px}
+.foot p{margin:4px 0}
+/*ICONS*/
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <h1 id="ttl">Dota 2 新手测验</h1>
+    <p class="sub" id="sub"></p>
+    <nav class="toc" id="toc"></nav>
+    <div class="who"><label for="name">名字</label><input id="name" maxlength="20" placeholder="写上你的游戏名"></div>
+  </header>
+  <section class="card result" id="result"></section>
+  <main id="qs" style="display:flex;flex-direction:column;gap:14px"></main>
+  <footer class="card foot" id="foot"></footer>
+</div>
+<div class="bar"><div class="in"><span class="prog" id="prog"></span><span><button class="ghost" id="again" hidden>再做一次</button> <button id="submit">交卷</button></span></div></div>
+<script>
+const DATA = /*DATA*/null;
+const L = "ABCD", Q = DATA.qs;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pick = new Array(Q.length).fill(null);
+let done = false;
+
+// 每道题属于哪一节（sec 只写在每节第一题上）
+const SECS = [];
+Q.forEach((q, i) => { if (q.sec) SECS.push({name: q.sec, from: i, n: 0}); SECS[SECS.length - 1].n++; q.si = SECS.length - 1; });
+
+const PTS = 100 / Q.length;
+document.getElementById("ttl").textContent = `Dota 2 新手综合测验（${DATA.patch}）`;
+document.getElementById("sub").textContent = `${Q.length} 道单选，每题 ${PTS} 分，满分 100，大约 20 分钟。闭卷，凭感觉选就行；全部做完点下面的「交卷」，会出分数、每道题的正确答案和解析（解析里引用的都是游戏里的官方说明）。`;
+document.getElementById("toc").innerHTML = SECS.map((s, k) => `<a href="#s${k}">${esc(s.name)}<b>${s.n}</b></a>`).join("");
+
+function render() {
+  document.getElementById("qs").innerHTML = Q.map((q, i) => {
+    const ics = q.icons.length ? `<div class="ics">${q.icons.map(c => `<i class="${c.c.startsWith("it-") ? "it" : "he"} ${esc(c.c)}" title="${esc(c.t)}"></i>`).join("")}</div>` : "";
+    const opts = q.opts.map((o, j) => {
+      let cls = "opt", mk = "";
+      if (!done && pick[i] === j) cls += " sel";
+      if (done && j === q.a) { cls += " right"; mk = pick[i] === j ? "✓ 你选对了" : "正确答案"; }
+      else if (done && pick[i] === j) { cls += " wrong"; mk = "✗ 你选的"; }
+      return `<label class="${cls}"><input type="radio" name="q${i}" value="${j}" ${pick[i] === j ? "checked" : ""} ${done ? "disabled" : ""}><span class="l">${L[j]}</span><span>${esc(o)}</span><span class="mk">${mk}</span></label>`;
+    }).join("");
+    const st = !done ? "" : pick[i] === q.a ? " ok" : pick[i] == null ? " no-ans" : " bad";
+    const s = SECS[q.si];
+    const sec = q.sec ? `<h2 class="sec" id="s${q.si}">${q.si + 1}. ${esc(q.sec)}<small>第 ${s.from + 1}～${s.from + s.n} 题</small></h2>` : "";
+    return `${sec}<section class="card q${st}" id="q${i}"><div class="hd"><span class="no">${i + 1}.</span><span class="text">${esc(q.q)}</span></div>${ics}<div class="opts">${opts}</div><div class="why"><b>解析：</b>${esc(q.why)}</div></section>`;
+  }).join("");
+  document.getElementById("qs").classList.toggle("done", done);
+  const n = pick.filter(x => x != null).length;
+  document.getElementById("prog").textContent = done ? "" : `已答 ${n} / ${Q.length}`;
+  document.getElementById("submit").hidden = done;
+  document.getElementById("again").hidden = !done;
+}
+
+document.getElementById("qs").addEventListener("change", e => {
+  const m = /^q(\d+)$/.exec(e.target.name || "");
+  if (!m || done) return;
+  pick[+m[1]] = +e.target.value;
+  render();
+});
+
+function rate(s) {
+  if (s >= 90) return "老司机了，可以带新人了";
+  if (s >= 75) return "很不错，基本功扎实";
+  if (s >= 60) return "及格，把错题的解析看一遍就更稳了";
+  return "刚入坑正常水平，解析过一遍马上就会";
+}
+
+document.getElementById("submit").addEventListener("click", () => {
+  const left = pick.findIndex(x => x == null);
+  if (left >= 0 && !confirm(`还有 ${pick.filter(x => x == null).length} 道没做，确定交卷吗？`)) {
+    document.getElementById("q" + left).scrollIntoView({behavior: "smooth", block: "center"});
+    return;
+  }
+  done = true;
+  const right = Q.filter((q, i) => pick[i] === q.a).length, score = Math.round(right * PTS);
+  const name = document.getElementById("name").value.trim();
+  document.getElementById("name").disabled = true;
+  const per = SECS.map((s, k) => `<div><span>${esc(s.name)}</span><b>${Q.filter((q, i) => q.si === k && pick[i] === q.a).length} / ${s.n}</b></div>`).join("");
+  const r = document.getElementById("result");
+  r.innerHTML = `<div class="score">${score}<small> / 100</small></div><div class="rate">${esc(rate(score))}</div>
+    <div class="meta">${name ? esc(name) + " · " : ""}答对 ${right} / ${Q.length} 题 · ${new Date().toLocaleString("zh-CN")}</div>
+    <div class="secs">${per}</div>
+    <div class="meta">截这张图发群里就行；往下翻能看每题的正确答案和解析。</div>`;
+  r.classList.add("show");
+  render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+document.getElementById("again").addEventListener("click", () => {
+  pick.fill(null); done = false;
+  document.getElementById("name").disabled = false;
+  document.getElementById("result").classList.remove("show");
+  render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+document.getElementById("foot").innerHTML = `
+  <p>题目按 ${esc(DATA.patch)} 版本出。解析里「」中的话都是官方原文：技能 / 物品说明来自 Valve 官方数据（和游戏里的说明同源），「游戏内百科」「加载提示」「属性说明」来自游戏自带的中文文本，版本改动来自官方更新日志。</p>`;
+render();
+</script>
+</body>
+</html>

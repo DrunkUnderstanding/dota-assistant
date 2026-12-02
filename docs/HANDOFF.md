@@ -240,3 +240,4 @@
 | 88 | 7.42 的对局节奏：时长 / 击杀密度 / 推塔 / 领先方胜率，上线到 11-25 共 2.7 万局按天看稳定性；修正研究脚本 `CUT_742` 写错年份（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 89 | 装备价值换算：按商店官方分类，属性按最便宜的单项基础装折成钱和售价比（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 90 | 选人网格图格子位置坏了（新分类少 4 格、多一串假格子），禁用漏报 / 报错：拿当天 5 局截图重新认布局；11-28 加了自己修格子（`check_cells` / `repair`）、排列变了时重认变暗格子（`fix_dimmed`）、不存出门装备页建的图 | [vision/NOTES](../dota_assistant/vision/NOTES.md) |
+| 91 | 新手综合测验：50 道单选，每题解析引用官方原文、脚本核对（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |

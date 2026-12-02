@@ -42,7 +42,7 @@ input[type=search]{font:inherit;padding:4px 8px;border:1px solid var(--border);b
 .base .t .s{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .base .t .a b{font-variant-numeric:tabular-nums}
 .attr{margin:10px 0 0;color:var(--ink2);font-size:13px}
-.cat{scroll-margin-top:110px}
+html{scroll-padding-top:calc(var(--ctlh, 140px) + 8px)}
 .cat .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .cat .hd .grp{color:var(--muted);font-size:13px}
 .cat .hd .cnt{color:var(--muted);font-size:12px}
@@ -65,6 +65,12 @@ input[type=search]{font:inherit;padding:4px 8px;border:1px solid var(--border);b
 .all{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .all b{color:var(--ink);font-weight:600}
 .none{font-size:12px;color:var(--muted)}
+.rk{display:inline-block;min-width:2.2em;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.cg{font-size:11px;color:var(--ink2);border:1px solid var(--border);border-radius:3px;padding:0 4px;margin-left:6px;white-space:nowrap}
+.rank-note{margin:6px 0 0;color:var(--ink2);font-size:13px}
+.rank-note b{color:var(--ink)}
+.ranked .nm .note{padding-left:2.2em}
+[hidden]{display:none!important}
 .empty{color:var(--muted);font-size:13px;margin-top:8px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);align-items:center}
 .legend .sw{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
@@ -75,6 +81,7 @@ input[type=search]{font:inherit;padding:4px 8px;border:1px solid var(--border);b
   .row{grid-template-columns:33px minmax(0,1fr) 48px;grid-template-areas:"ic nm pr" "vb vb vb"}
   .row>.ic{grid-area:ic}.row .nm{grid-area:nm}.row .pr{grid-area:pr}.row .vb{grid-area:vb}
   .ctl{position:static}
+  html{scroll-padding-top:8px}
   input[type=search]{width:100%}
 }
 /*ICONS*/
@@ -95,9 +102,13 @@ input[type=search]{font:inherit;padding:4px 8px;border:1px solid var(--border);b
 
   <div class="card ctl">
     <div class="r">
+      <span class="lb">看法</span>
+      <div class="seg" id="view" role="group"><button data-v="cat" aria-pressed="true">按分类</button><button data-v="rank" aria-pressed="false">升级物品总榜</button></div>
+    </div>
+    <div class="r">
       <span class="lb">看谁用</span>
       <div class="seg" id="who" role="group"></div>
-      <span class="lb">排序</span>
+      <span class="lb" id="sortlb">排序</span>
       <div class="seg" id="sort" role="group"><button data-v="shop" aria-pressed="true">商店顺序</button><button data-v="val" aria-pressed="false">性价比高到低</button></div>
       <input type="search" id="q" placeholder="搜物品名">
     </div>
@@ -116,15 +127,19 @@ input[type=search]{font:inherit;padding:4px 8px;border:1px solid var(--border);b
 </div>
 <script>
 const DATA = /*DATA*/null;
-const WHO = [["panel", "面板"], [0, "力量英雄"], [1, "敏捷英雄"], [2, "智力英雄"], [3, "全才英雄"]];
+const WHO = [["panel", "面板"], ["best", "最合适的英雄"], [0, "力量英雄"], [1, "敏捷英雄"], [2, "智力英雄"], [3, "全才英雄"]];
 const SHORT = ["力", "敏", "智", "全才"];
 const MAX = 2.5;   // 条形图满格 = 250%
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const ic = k => `<span class="ic i-${esc(k)}"></span>`;
-const st = {who: "panel", sort: "shop", q: ""};
-try { const w = localStorage.getItem("iv-who"); if (w != null) st.who = w === "panel" ? "panel" : +w; } catch (e) { /* 无痕模式等 */ }
+const parseWho = w => w === "panel" || w === "best" ? w : +w;
+const st = {who: "panel", sort: "shop", q: "", view: "cat"};
+try {
+  const w = localStorage.getItem("iv-who"); if (w != null) st.who = parseWho(w);
+  const v = localStorage.getItem("iv-view"); if (v === "rank") st.view = v;
+} catch (e) { /* 无痕模式等 */ }
 
-const val = (x, who) => who === "panel" ? x.panel : x.r[who];
+const val = (x, who) => who === "panel" ? x.panel : who === "best" ? Math.max(...x.r) : x.r[who];
 const ratio = (x, who) => x.c ? val(x, who) / x.c : 0;
 const pc = v => Math.round(v * 100) + "%";
 
@@ -149,36 +164,67 @@ function barHtml(x) {
   const r = ratio(x, st.who), w = Math.min(r, MAX) / MAX * 100;
   const cls = (r >= 1 ? "hi" : "") + (r > MAX ? " over" : "");
   const same = new Set(x.r.map(v => Math.round(v / x.c * 100))).size === 1;
+  const top = Math.max(...x.r), on = (v, i) => st.who === i || (st.who === "best" && Math.round(v / x.c * 100) === Math.round(top / x.c * 100));
   const all = same ? `四种英雄都一样 · 面板 ${pc(x.panel / x.c)}`
-    : `面板 ${st.who === "panel" ? `<b>${pc(x.panel / x.c)}</b>` : pc(x.panel / x.c)} · ` + x.r.map((v, i) => `${SHORT[i]} ${st.who === i ? `<b>${pc(v / x.c)}</b>` : pc(v / x.c)}`).join(" · ");
+    : `面板 ${st.who === "panel" ? `<b>${pc(x.panel / x.c)}</b>` : pc(x.panel / x.c)} · ` + x.r.map((v, i) => `${SHORT[i]} ${on(v, i) ? `<b>${pc(v / x.c)}</b>` : pc(v / x.c)}`).join(" · ");
   return `<div class="vb"><div class="bar"><div class="track"><div class="fill ${cls}" style="width:${w}%"></div><div class="ref" style="left:${100 / MAX}%"></div></div><span class="pv${r < 1 ? " lo" : ""}">${pc(r)}</span></div><div class="all">${all}</div></div>`;
 }
-function rowHtml(x) {
-  return `<div class="row">${ic(x.k)}<div class="nm"><span class="a">${esc(x.n)}</span>${x.note ? `<span class="note">${esc(x.note)}</span>` : ""}</div><div class="pr">${x.c} 金</div>${barHtml(x)}</div>`;
+function rowHtml(x, rank, cat) {
+  const rk = rank ? `<span class="rk">${rank}</span>` : "", cg = cat ? `<span class="cg">${esc(cat)}</span>` : "";
+  return `<div class="row${rank ? " ranked" : ""}">${ic(x.k)}<div class="nm"><span class="a">${rk}${esc(x.n)}${cg}</span>${x.note ? `<span class="note">${esc(x.note)}</span>` : ""}</div><div class="pr">${x.c} 金</div>${barHtml(x)}</div>`;
+}
+const WHO_TXT = {panel: "面板（属性一律按力量手套 46.7 金 / 点，不分英雄）", best: "给最合适的英雄用（每件取力 / 敏 / 智 / 全才里最高的那个）",
+  0: "力量英雄", 1: "敏捷英雄", 2: "智力英雄", 3: "全才英雄"};
+function rankHtml(q) {
+  const all = [];
+  DATA.cats.filter(c => c.group === "升级物品").forEach(c => c.items.forEach(x => all.push([x, c.name])));
+  all.sort((a, b) => ratio(b[0], st.who) - ratio(a[0], st.who) || a[0].c - b[0].c);
+  const over = all.filter(([x]) => ratio(x, st.who) >= 1).length;
+  const rows = all.map(([x, cat], i) => [x, cat, i + 1]).filter(([x]) => !q || x.n.includes(q) || x.k.includes(q.toLowerCase()));
+  return `<section class="card cat"><div class="hd"><h2>升级物品总榜</h2><span class="grp">常用 / 辅助 / 法器 / 防具 / 武器 / 军备 合在一起</span><span class="cnt">${all.length} 件</span></div>
+    <p class="rank-note">现在按<b>「${WHO_TXT[st.who]}」</b>的性价比从高到低排（上面「看谁用」可以换）；≥ 100% 的 ${over} 件。小标签是商店分类。排在后面的多是靠主动 / 光环的装备，低不等于不该买。</p>
+    <div class="rows">${rows.length ? rows.map(([x, cat, r]) => rowHtml(x, r, cat)).join("") : `<p class="empty">没有找到「${esc(q)}」</p>`}</div></section>`;
 }
 function render() {
   document.querySelectorAll("#who button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v) === String(st.who)));
   document.querySelectorAll("#sort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.sort));
+  document.querySelectorAll("#view button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.view));
+  const rank = st.view === "rank";
+  ["sort", "sortlb", "chips"].forEach(id => { document.getElementById(id).hidden = rank; });
   const q = st.q.trim();
+  if (rank) { document.getElementById("cats").innerHTML = rankHtml(q); return; }
   document.getElementById("cats").innerHTML = DATA.cats.map(c => {
     let xs = c.items.filter(x => !q || x.n.includes(q) || x.k.includes(q.toLowerCase()));
     if (q && !xs.length) return "";
     if (st.sort === "val") xs = xs.slice().sort((a, b) => ratio(b, st.who) - ratio(a, st.who) || a.c - b.c);
     return `<section class="card cat" id="c-${c.key}"><div class="hd"><h2>${esc(c.name)}</h2><span class="grp">${c.name === "神秘商店" ? "" : esc(c.group)}</span><span class="cnt">${xs.length} 件</span></div>
-      <div class="rows">${xs.map(rowHtml).join("")}</div></section>`;
+      <div class="rows">${xs.map(x => rowHtml(x)).join("")}</div></section>`;
   }).join("") || `<p class="empty card">没有找到「${esc(q)}」</p>`;
 }
 document.getElementById("who").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  st.who = b.dataset.v === "panel" ? "panel" : +b.dataset.v;
+  st.who = parseWho(b.dataset.v);
   try { localStorage.setItem("iv-who", String(st.who)); } catch (err) { /* 存不了就算了 */ }
   render();
+});
+document.getElementById("view").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  st.view = b.dataset.v;
+  if (st.view === "rank" && st.who === "panel") st.who = "best";   // 总榜默认按「给最合适的英雄用」排，面板口径对属性装不公平
+  try { localStorage.setItem("iv-view", st.view); localStorage.setItem("iv-who", String(st.who)); } catch (err) { /* 存不了就算了 */ }
+  render();
+  if (st.view === "rank") document.getElementById("cats").scrollIntoView({block: "start"});
 });
 document.getElementById("sort").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   st.sort = b.dataset.v; render();
 });
 document.getElementById("q").addEventListener("input", e => { st.q = e.target.value; render(); });
+// 顶上的控制栏是吸顶的，跳转 / 滚动时留出它的高度，不然标题会被盖住
+const ctl = document.querySelector(".ctl");
+const setCtlH = () => document.documentElement.style.setProperty("--ctlh", ctl.getBoundingClientRect().height + "px");
+if (window.ResizeObserver) new ResizeObserver(setCtlH).observe(ctl);
+setCtlH();
 render();
 
 document.getElementById("foot").innerHTML = `

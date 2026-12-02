@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dota 2 装备小测</title>
+<style>
+:root{color-scheme:light;
+  --page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;
+  --border:rgba(11,11,11,.12);--wash:rgba(11,11,11,.04);--accent:#2a78d6;--accent-wash:rgba(42,120,214,.10);
+  --ok:#006300;--ok-wash:rgba(0,99,0,.08);--bad:#d03b3b;--bad-wash:rgba(208,59,59,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;
+  --border:rgba(255,255,255,.12);--wash:rgba(255,255,255,.05);--accent:#3987e5;--accent-wash:rgba(57,135,229,.16);
+  --ok:#0ca30c;--ok-wash:rgba(12,163,12,.12);--bad:#e66767;--bad-wash:rgba(230,103,103,.12)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;
+  --border:rgba(255,255,255,.12);--wash:rgba(255,255,255,.05);--accent:#3987e5;--accent-wash:rgba(57,135,229,.16);
+  --ok:#0ca30c;--ok-wash:rgba(12,163,12,.12);--bad:#e66767;--bad-wash:rgba(230,103,103,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 96px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+.sub{margin:6px 0 0;color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.who input{font:inherit;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--page);color:var(--ink);width:180px}
+.q .hd{display:flex;gap:10px;align-items:flex-start}
+.q .no{flex:none;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;min-width:1.8em}
+.q .text{font-weight:600}
+.rules{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--wash);font-size:14px;color:var(--ink2)}
+.rules p{margin:3px 0}.rules b{color:var(--ink)}
+.sec{margin:10px 0 -4px;font-size:16px;font-weight:700}
+.sec small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+.info{margin:10px 0 2px 2.4em;display:flex;flex-direction:column;gap:6px}
+.info .lb{font-size:12px;color:var(--muted)}
+.cardi{display:flex;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--page);min-width:0}
+.cardi i,.mini i{flex:none;display:block;width:44px;height:32px;border-radius:4px;background-size:cover;background-position:center;background-color:var(--grid)}
+.cardi .bd{min-width:0;font-size:13px;color:var(--ink2);line-height:1.45}
+.cardi .nm{font-size:14px;font-weight:600;color:var(--ink)}
+.cardi .nm span,.mini .pr{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.cardi .st{color:var(--accent);font-weight:600}
+.cardi .tx{white-space:pre-line;margin-top:2px}
+.cardi .nt{margin-top:2px;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.mini{display:flex;gap:8px;align-items:center;padding:4px 8px 4px 4px;border:1px solid var(--border);border-radius:8px;background:var(--page);font-size:13px;min-width:0}
+.mini .t{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.mini .t b{font-weight:600}
+.mini .t span{color:var(--accent);font-size:12px}
+.opts{display:flex;flex-direction:column;gap:6px;margin:10px 0 0 2.4em}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:var(--page)}
+.opt:hover{background:var(--wash)}
+.opt input{margin:3px 0 0;accent-color:var(--accent)}
+.opt .l{font-weight:700;color:var(--muted);flex:none}
+.opt.sel{border-color:var(--accent);background:var(--accent-wash)}
+.done .opt{cursor:default}
+.done .opt:hover{background:var(--page)}
+.opt.right{border-color:var(--ok);background:var(--ok-wash)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-wash)}
+.opt .mk{margin-left:auto;font-size:12px;font-weight:700;white-space:nowrap}
+.opt.right .mk{color:var(--ok)}.opt.wrong .mk{color:var(--bad)}
+.why{display:none;margin:10px 0 0 2.4em;padding:8px 10px;border-left:3px solid var(--grid);color:var(--ink2);font-size:14px}
+.done .why{display:block}
+.q.ok{border-color:var(--ok)}.q.no-ans,.q.bad{border-color:var(--bad)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 16px}
+.bar .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.prog{color:var(--ink2);font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;padding:8px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--surface);cursor:pointer}
+button.ghost{background:none;color:var(--ink)}
+.result{display:none;text-align:center}
+.result.show{display:block}
+.score{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.score small{font-size:18px;color:var(--muted);font-weight:600}
+.rate{font-size:17px;font-weight:600;margin-top:4px}
+.meta{color:var(--ink2);margin-top:6px;font-size:14px}
+.foot{color:var(--muted);font-size:13px}
+.foot p{margin:4px 0}
+/*ICONS*/
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <h1 id="ttl">Dota 2 装备小测</h1>
+    <p class="sub" id="sub"></p>
+    <div class="rules" id="rules"></div>
+    <div class="who"><label for="name">名字</label><input id="name" maxlength="20" placeholder="写上你的游戏名"></div>
+  </header>
+  <section class="card result" id="result"></section>
+  <main id="qs" style="display:flex;flex-direction:column;gap:14px"></main>
+  <footer class="card foot" id="foot"></footer>
+</div>
+<div class="bar"><div class="in"><span class="prog" id="prog"></span><span><button class="ghost" id="again" hidden>再做一次</button> <button id="submit">交卷</button></span></div></div>
+<script>
+const DATA = /*DATA*/null;
+const L = "ABCD", Q = DATA.qs;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pick = new Array(Q.length).fill(null);
+let done = false;
+
+document.getElementById("ttl").textContent = `Dota 2 装备小测（${DATA.patch}）`;
+const PTS = 100 / Q.length, C = DATA.cards, R = DATA.rule;
+document.getElementById("sub").textContent = `${Q.length} 道单选，每题 ${PTS} 分，满分 100，大约 15 分钟。开卷：每道题下面附了道具在游戏里的说明（价格、属性、效果），看着做就行。全部做完点下面的「交卷」，会出分数和每道题的解析。`;
+document.getElementById("rules").innerHTML =
+  `<p><b>算钱规矩</b>：每项属性按「只加这一项、最便宜的基础装」定价。例如生命按毛毛帽算 ${R.hat} 金 / 点，力量 / 敏捷 / 智力按力量手套算 ${R.glove} 金 / 点，攻击速度按加速手套算 ${R.gloves} 金 / 点。</p>
+   <p><b>合成规矩</b>：合成出来的装备带着零件的属性；有的还要另买一张「卷轴」（只要钱，不给属性），售价 = 零件价 + 卷轴价；合成完有时会多送一点属性或新效果。</p>
+   <p><b>全属性</b> = 力量、敏捷、智力各加这么多。<b>主属性</b> = 英雄的核心属性，主属性每加 1 点还多 1 点攻击力。</p>`;
+function cardHtml(k) {
+  const c = C[k]; if (!c) return "";
+  const st = c.stats.length ? `<div class="st">${c.stats.map(esc).join("　")}</div>` : "";
+  const tx = c.text ? `<div class="tx">${esc(c.text)}</div>` : "";
+  const nt = c.notes.length ? `<div class="nt">${c.notes.map(s => "· " + esc(s)).join("<br>")}</div>` : "";
+  return `<div class="cardi"><i class="i-${esc(k)}"></i><div class="bd"><div class="nm">${esc(c.n)}<span>${c.c} 金</span></div>${st}${tx}${nt}</div></div>`;
+}
+function miniHtml(k) {
+  const c = C[k]; if (!c) return "";
+  const s = c.stats.length ? c.stats.join("　") : (c.text.split(/[。\n]/)[0] || "");
+  return `<div class="mini"><i class="i-${esc(k)}"></i><span class="t"><b>${esc(c.n)}<span class="pr">${c.c} 金</span></b><span>${esc(s)}</span></span></div>`;
+}
+
+function render() {
+  document.getElementById("qs").innerHTML = Q.map((q, i) => {
+    const ics = `<div class="info"><span class="lb">道具资料（游戏内说明）</span>${q.cards.map(cardHtml).join("")}${q.minis.length ? `<span class="lb">可能用到的零件 / 对比</span><div class="minis">${q.minis.map(miniHtml).join("")}</div>` : ""}</div>`;
+    const opts = q.opts.map((o, j) => {
+      let cls = "opt", mk = "";
+      if (!done && pick[i] === j) cls += " sel";
+      if (done && j === q.a) { cls += " right"; mk = pick[i] === j ? "✓ 你选对了" : "正确答案"; }
+      else if (done && pick[i] === j) { cls += " wrong"; mk = "✗ 你选的"; }
+      return `<label class="${cls}"><input type="radio" name="q${i}" value="${j}" ${pick[i] === j ? "checked" : ""} ${done ? "disabled" : ""}><span class="l">${L[j]}</span><span>${esc(o)}</span><span class="mk">${mk}</span></label>`;
+    }).join("");
+    const st = !done ? "" : pick[i] === q.a ? " ok" : pick[i] == null ? " no-ans" : " bad";
+    const sec = q.sec ? `<h2 class="sec">${esc(q.sec)}</h2>` : "";
+    return `${sec}<section class="card q${st}" id="q${i}"><div class="hd"><span class="no">${i + 1}.</span><span class="text">${esc(q.q)}</span></div>${ics}<div class="opts">${opts}</div><div class="why"><b>解析：</b>${esc(q.why)}</div></section>`;
+  }).join("");
+  document.getElementById("qs").classList.toggle("done", done);
+  const n = pick.filter(x => x != null).length;
+  document.getElementById("prog").textContent = done ? "" : `已答 ${n} / ${Q.length}`;
+  document.getElementById("submit").hidden = done;
+  document.getElementById("again").hidden = !done;
+}
+
+document.getElementById("qs").addEventListener("change", e => {
+  const m = /^q(\d+)$/.exec(e.target.name || "");
+  if (!m || done) return;
+  pick[+m[1]] = +e.target.value;
+  render();
+});
+
+function rate(s) {
+  if (s >= 90) return "高手，可以去教别人了";
+  if (s >= 75) return "很不错，装备思路已经清楚了";
+  if (s >= 60) return "及格，看看解析就更稳了";
+  return "新手正常水平，把解析过一遍马上就会";
+}
+
+document.getElementById("submit").addEventListener("click", () => {
+  const left = pick.findIndex(x => x == null);
+  if (left >= 0 && !confirm(`还有 ${pick.filter(x => x == null).length} 道没做，确定交卷吗？`)) {
+    document.getElementById("q" + left).scrollIntoView({behavior: "smooth", block: "center"});
+    return;
+  }
+  done = true;
+  const right = Q.filter((q, i) => pick[i] === q.a).length, score = Math.round(right * PTS);
+  const name = document.getElementById("name").value.trim();
+  document.getElementById("name").disabled = true;
+  const r = document.getElementById("result");
+  r.innerHTML = `<div class="score">${score}<small> / 100</small></div><div class="rate">${esc(rate(score))}</div>
+    <div class="meta">${name ? esc(name) + " · " : ""}答对 ${right} / ${Q.length} 题 · ${new Date().toLocaleString("zh-CN")}</div>
+    <div class="meta">截这张图发群里就行；往下翻能看每题的正确答案和解析。</div>`;
+  r.classList.add("show");
+  render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+document.getElementById("again").addEventListener("click", () => {
+  pick.fill(null); done = false;
+  document.getElementById("name").disabled = false;
+  document.getElementById("result").classList.remove("show");
+  render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+document.getElementById("foot").innerHTML = `
+  <p>题目和道具资料里的价格、数值都是 ${esc(DATA.patch)} 版本的，来自 Valve 官方数据（和游戏里物品说明同源）；合成配方来自游戏文件。</p>
+  <p>「值多少钱」的算法：每项属性按只加这一项、最便宜的基础装定价（生命按毛毛帽 2 金 / 点、力量按力量手套），只算面板属性，主动和光环不算。</p>`;
+render();
+</script>
+</body>
+</html>
