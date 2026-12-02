@@ -31,7 +31,7 @@
 
 | 功能 | 状态 | 还差什么 | 记录 |
 |---|---|---|---|
-| 数据层（OpenDota 克制 / 配合、STRATZ 分位置、个人数据、头像） | ✅ | 11-20 起只用当前版本上线以后的数据，出新版本启动时马上更新（第 83 节）；11-21 修查上线后第一局超时时整次更新失败、一直用旧数据（第 86 节）；出装竖条的 `item_vs.json` 还是 7.41f 的 | [sources](../dota_assistant/sources/NOTES.md) |
+| 数据层（OpenDota 克制 / 配合、STRATZ 分位置、个人数据、头像） | ✅ | 11-20 起只用当前版本上线以后的数据，出新版本启动时马上更新（第 83 节）；11-21 修查上线后第一局超时时整次更新失败、一直用旧数据（第 86 节）；12-02 按新版本重跑，克制 / 配合 72.7 万局（第 92 节）；出装竖条的 `item_vs.json` 还是 7.41f 的 | [sources](../dota_assistant/sources/NOTES.md) |
 | 打分引擎 + 推荐四小组（熟练 / 不熟练 × 胜率最高 / 克制最强） | ✅ 回测过 | 四小组、熟练度分组没实战看过；11-08 加「被强克不推荐 / 强克核心排前面」（第 67 节）；11-09 加克制等级 S~F、配合权重改 0.5、卡片「对线」（第 73、74 节），都没实战 | [domain](../dota_assistant/domain/NOTES.md) |
 | 屏幕识别（校准、模板、学习模板、去噪点、防误记） | 🟡 | 「全是风行者」「齐天大圣垃圾模板」修完，下一局天梯看日志 | [vision](../dota_assistant/vision/NOTES.md)、[app/live](../dota_assistant/app/live/NOTES.md) |
 | 禁用识别（选人网格红斜线） | 🟡 | 11-06 / 11-07 天梯里认错格、漏报黑鸟（旧图排列过期；鼠标停在英雄上的放大卡片盖住格子），改成边用边核对、跳过被盖住的格子 + 自动截图，下一局看 `shots/grid/`（第 65、66 节） | [vision](../dota_assistant/vision/NOTES.md) |
@@ -241,3 +241,4 @@
 | 89 | 装备价值换算：按商店官方分类，属性按最便宜的单项基础装折成钱和售价比（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 90 | 选人网格图格子位置坏了（新分类少 4 格、多一串假格子），禁用漏报 / 报错：拿当天 5 局截图重新认布局；11-28 加了自己修格子（`check_cells` / `repair`）、排列变了时重认变暗格子（`fix_dimmed`）、不存出门装备页建的图 | [vision/NOTES](../dota_assistant/vision/NOTES.md) |
 | 91 | 新手综合测验：50 道单选，每题解析引用官方原文、脚本核对（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
+| 92 | 7.42 上线两周，克制 / 配合按新版本数据重跑到 72.7 万局（含分位置 / 对线刷新） | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
