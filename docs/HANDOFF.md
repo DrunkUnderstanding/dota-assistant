@@ -242,3 +242,4 @@
 | 90 | 选人网格图格子位置坏了（新分类少 4 格、多一串假格子），禁用漏报 / 报错：拿当天 5 局截图重新认布局；11-28 加了自己修格子（`check_cells` / `repair`）、排列变了时重认变暗格子（`fix_dimmed`）、不存出门装备页建的图 | [vision/NOTES](../dota_assistant/vision/NOTES.md) |
 | 91 | 新手综合测验：50 道单选，每题解析引用官方原文、脚本核对（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 92 | 7.42 上线两周，克制 / 配合按新版本数据重跑到 72.7 万局（含分位置 / 对线刷新） | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
+| 93 | 克制数据重跑前后的对比：对位结构基本没变，变的是英雄自身强度；7.42a 后幻影刺客 / 力丸回落（研究脚本） | [research/NOTES](../dota_assistant/research/NOTES.md) |
