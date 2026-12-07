@@ -143,6 +143,13 @@ kbd {
   position: relative; display: grid; place-items: center; color: var(--text-faint); font-size: 11px;
 }
 .slot-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 已选英雄的头像能点：开「英雄克制」页看它克谁、被谁克 */
+.slot.has-hero .slot-art { cursor: pointer; }
+.slot.has-hero .slot-art::after {
+  content: "看克制"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  color: var(--gold); background: rgba(8, 11, 15, 0.62); opacity: 0; transition: opacity 0.15s;
+}
+.slot.has-hero .slot-art:hover::after { opacity: 1; }
 .team[data-side="radiant"] .slot.has-hero .slot-art { box-shadow: inset 0 -2px 0 var(--radiant); }
 .team[data-side="dire"] .slot.has-hero .slot-art { box-shadow: inset 0 -2px 0 var(--dire); }
 .slot-score {

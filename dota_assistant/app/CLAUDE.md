@@ -31,10 +31,11 @@
 | `/api/state` `/api/heroes` `/api/config` | GET 当前快照 / 英雄表（帮认菜单用）/ 叠加层配置（`overlay_config`） |
 | `/api/action` | POST：交给 `Live.action`（在工作线程里执行） |
 | `/api/mates`、`/api/match/<比赛编号>?p=<好友代码>` | 队友战绩页，直接调 `domain.mates.Service`，不走 `Live` |
+| `/api/counters`、`/api/counters/<英雄 id>` | 英雄克制页（`counters.html`），直接调 `domain.counters.Service`，不走 `Live`；没 `update` 过 / 英雄不认识回 404 + 一句话 |
 
 ## 依赖与分层
 
-- `webui` → `core`、`domain.mates`、`sources.http`；`start` → `update`、`upgrade`、`core`、`sources`、`game.gsi`；`update` → `sources`、`core.heroes`，并延迟 import `kb`。
+- `webui` → `core`、`domain.mates`、`domain.counters`、`sources.http`；`start` → `update`、`upgrade`、`core`、`sources`、`game.gsi`；`update` → `sources`、`core.heroes`，并延迟 import `kb`。
 - 只被 `cli` 和 `packaging/launcher.py`（经 `cli.main`）调用。
 
 ## 对应测试
@@ -42,7 +43,7 @@
 - `tests/test_webui.py`：结构化视图、Live 主控（含局内提醒）、本地服务（含路径穿越）、SSE；不联网、不出声、不开窗口。
 - `tests/test_upgrade.py`：假 GitHub 接口、临时裸仓库当 GitHub、替换保留个人文件、失败挪回、面板状态。
 - `tests/test_nokey.py`：没 token / 调不了 AI 时 `update` / `start` 照常。
-- `tests/test_log.py`：Electron 输出转发；`tests/test_mates.py`：`/api/mates` 接口。
+- `tests/test_log.py`：Electron 输出转发；`tests/test_mates.py`：`/api/mates` 接口；`tests/test_counters.py`：`/api/counters` 接口。
 - 冒烟：`test_smoke` 核对前端请求的每个 `/api/xxx` 接口 webui 都有。
 
 ## 注意事项 / 坑

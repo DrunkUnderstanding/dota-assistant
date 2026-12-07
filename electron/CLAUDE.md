@@ -28,6 +28,7 @@
 | 出装竖条 | `/itembar.html?scale=…` | 透明置顶不抢焦点、**一直点穿**，Dota 所在的屏右边 110×700（1080 高时，从 y=140 起，`ITEMBAR`，`createItembar`）；`setContentProtection(true)` 不进截图；不在比赛里页面什么都不画（第 80 节） |
 | 控制面板 | `/panel.html` | 普通窗口，**关掉它 = 退出助手** |
 | 队友战绩 | `/mates.html` | 控制面板 `window.open` 开的普通窗口，可以单独关；`setWindowOpenHandler` 只放行本机服务地址 |
+| 英雄克制 | `/counters.html#英雄id` | 同上（控制面板顶栏按钮 / 点格子里的头像开，第 95 节）；日志里的窗口名按地址分 |
 
 ## 对外接口
 

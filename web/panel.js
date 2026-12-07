@@ -60,11 +60,13 @@ function paintSlots(s) {
       const key = `${slot.hero_id || ''}|${slot.score ?? ''}|${slot.valid}`;
       if (art.dataset.key === key) return;
       art.dataset.key = key;
+      art.dataset.hero = slot.hero_id || '';
       const score = slot.score != null ? `<span class="slot-score">${slot.score.toFixed(2)}</span>` : '';
       art.innerHTML = slot.hero_id
         ? `<img src="${portrait(slot.hero_id)}" alt="">${score}`
         : `<span>${slot.valid ? '空位' : '名字不对'}</span>${score}`;
-      art.title = slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '';
+      art.title = [slot.hero_id ? '点头像看它的克制关系' : '', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
+        .filter(Boolean).join('\n');
     });
   }
   if (document.activeElement !== bans) bans.value = bans._sent = s.bans_text;
@@ -215,6 +217,22 @@ $('#btn-mates').addEventListener('click', () => {
   if (matesWin && !matesWin.closed) matesWin.focus();
   else matesWin = window.open('/mates.html', 'mates');
 });
+// 英雄克制也是独立页（counters.html#英雄id）：顶栏按钮直接开；点格子里已选英雄的头像开到那个英雄。已经开着就换英雄、切过去
+let countersWin = null;
+function openCounters(heroId) {
+  const hash = heroId ? `#${heroId}` : '';
+  if (countersWin && !countersWin.closed) {
+    if (hash) countersWin.location.hash = hash;
+    countersWin.focus();
+  } else countersWin = window.open(`/counters.html${hash}`, 'counters');
+}
+$('#btn-counters').addEventListener('click', () => openCounters());
+for (const art of $$('.slot-art')) {
+  art.addEventListener('click', () => {
+    const id = Number(art.dataset.hero);
+    if (id) openCounters(id);
+  });
+}
 // 点顶栏的快捷键直接跳到设置里的热键
 $('#status').addEventListener('click', (e) => {
   if (e.target.closest('.chip-dota')) {         // 没找到 Dota 目录：点状态直接去填

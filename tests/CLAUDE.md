@@ -28,6 +28,7 @@
 | `test_camera.py` | 游戏画面里的镜头：投影、反推镜头、认自己的血条（用 `tests/data/healthbars_own_and_ally.png`） |
 | `test_buyback.py` `test_ultcd.py` | 买活计时（含 `vision/buybackscan`、`gsi_fields.buyback_left`）、对面大招（含 `kb/cd_ops`） |
 | `test_mates.py` | `domain/mates` + webui 的 `/api/mates` |
+| `test_counters.py` | `domain/counters`（对位优势和 `Engine.advantage` 一致、机制理由、缺知识库）+ webui 的 `/api/counters` |
 | `test_kb.py` `test_gameplan.py` `test_llm.py` | 知识库、AI 打法（不调大模型）、AI 来源 + `config.toml` 写回 |
 | `test_vision.py` `test_grid.py` `test_roles.py` `test_capture.py` | 顶栏识别（合成截图）、网格认禁用 + 资源解码、认位置（假 OCR）、截屏 |
 | `test_live.py` | GSI 服务（模拟 POST）、播报文案、找 Dota 目录 |

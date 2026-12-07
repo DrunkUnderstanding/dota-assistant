@@ -11,3 +11,6 @@ build/
 config.toml.bak
 *.egg-info/
 templates/
+
+# 临时分析脚本（research 草稿，不打包、不进 git）
+tmp_es/

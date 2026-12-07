@@ -1,4 +1,4 @@
-"""G6：起一个本机界面服务（同 run --browser 的 WebServer + Live），用无头 Edge / Chrome 打开控制面板、叠加层、顶栏、队友战绩页，收控制台报错。
+"""G6：起一个本机界面服务（同 run --browser 的 WebServer + Live），用无头 Edge / Chrome 打开控制面板、叠加层、顶栏、队友战绩页、英雄克制页，收控制台报错。
 
 和 run --browser 的区别（为了不碰玩家的东西）：
 - 运行目录是临时目录（DOTA_ASSISTANT_HOME），从本仓库只读复制 data/ knowledge/ web/ config.example.toml calibration.json，
@@ -29,7 +29,8 @@ BROWSERS = [
 ]
 # 页面 → 要不要有文字（顶栏不在比赛里本来就是空的）
 PAGES = {"panel.html": True, "overlay.html?preview=1": True, "topbar.html?preview=1": True, "overlay.html": True,
-         "topbar.html?scale=1": False, "mates.html": True, "itembar.html?preview=1": True, "itembar.html?scale=1": False}
+         "topbar.html?scale=1": False, "mates.html": True, "itembar.html?preview=1": True, "itembar.html?scale=1": False,
+         "counters.html": True, "counters.html#2": True}
 BATCH = 4
 # 不算报错的：浏览器自己要的 favicon；顶栏预览故意放了一个下不到的大招图标（测「图标下不到退回写字」）
 IGNORED = ["/favicon.ico", "/icons/abilities/no_such_ability.png"]

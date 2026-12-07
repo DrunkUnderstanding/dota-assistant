@@ -10,7 +10,8 @@
         ├ /api/world                    GET 游戏画面里野点标记的像素位置（world.html 有框时每 20 毫秒拉）
         ├ /api/action                   POST：控制面板的操作
         ├ /api/mates                    GET 查过的队友 / POST 查一个人、删一个人（队友战绩页 mates.html）
-        └ /api/match/<比赛编号>?p=<好友代码>  GET 那一整局 10 个人的数据（p = 从谁的战绩点进来的，高亮他）
+        ├ /api/match/<比赛编号>?p=<好友代码>  GET 那一整局 10 个人的数据（p = 从谁的战绩点进来的，高亮他）
+        └ /api/counters、/api/counters/<英雄 id>  GET 英雄克制页（counters.html）：英雄列表 + 数据说明 / 一个英雄的全部对位
     └ Electron（electron/main.js）：开三个窗口加载上面的页面
         ├ 叠加层：透明、置顶、鼠标穿透、不抢焦点（普通窗口，不注入游戏）；解锁后可以拖动，固定后恢复穿透
         ├ 买活 / 大招计时条：同样透明置顶，盖在游戏顶栏上，每个英雄头像下面一个买活小条、对面的再加一个大招小条（topbar.html）
@@ -37,7 +38,7 @@ from urllib.parse import parse_qs, urlparse
 
 from ..core.config import DATA_DIR, ROOT, Config
 from ..core.log import HTTPServer
-from ..domain import mates
+from ..domain import counters, mates
 from ..sources import http
 
 log = logging.getLogger(__name__)
@@ -68,8 +69,11 @@ def overlay_config(cfg: Config, pos: dict | None = None) -> dict:
 class WebServer:
     """live 需要有 current_snapshot / subscribe / unsubscribe / submit / action / heroes / cfg（测试里可以换成假的）"""
 
-    def __init__(self, live, port: int = 0, mates_service: mates.Service | None = None):
+    def __init__(self, live, port: int = 0, mates_service: mates.Service | None = None,
+                 counters_service: counters.Service | None = None):
         self.live = live
+        # 英雄克制页（counters.html）也不走 Live：只读统计 + 知识库，第一次请求才读文件
+        self.counters = counters_service or counters.Service(live.cfg, db=getattr(live, "db", None))
         # 队友战绩（独立页 mates.html）不走 Live 的工作线程：要联网好几秒，请求线程里直接做（服务是多线程的）
         self.mates = mates_service or mates.Service(live.cfg, db=getattr(live, "db", None))
         server = self
@@ -105,6 +109,10 @@ class WebServer:
                     except http.NETWORK_ERRORS as e:
                         log.warning("比赛 %s 没查到：%s", m[1], e)
                         self._json(502, {"ok": False, "message": f"联网失败：{e}"})
+                elif path == "/api/counters":
+                    self._counters(server.counters.index)
+                elif m := re.fullmatch(r"/api/counters/(\d+)", path):
+                    self._counters(lambda: server.counters.hero(int(m[1])))
                 elif path.startswith("/portraits/"):
                     self._file(PORTRAIT_DIR, path.removeprefix("/portraits/"))
                 elif path.startswith("/items/"):
@@ -150,6 +158,13 @@ class WebServer:
                     self._json(200, {"ok": not msg, "message": msg, "account_id": aid, "mates": server.mates.list()})
                 except (ValueError, KeyError) as e:
                     self._json(400, {"ok": False, "message": str(e)})
+
+            def _counters(self, fn):
+                """英雄克制页：还没拉过统计数据（FileNotFoundError）/ 没有这个英雄（LookupError）回 404 + 一句话"""
+                try:
+                    self._json(200, {"ok": True, **fn()})
+                except (FileNotFoundError, LookupError) as e:
+                    self._json(404, {"ok": False, "message": str(e)})
 
             def _file(self, base: Path, rel: str):
                 target = (base / rel).resolve()

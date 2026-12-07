@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英雄克制查询</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1c2029; --line:#262b35; --txt:#e7e9ee; --dim:#9aa3b2; --dim2:#6b7383;
+    --good:#4ade80; --good-bg:rgba(74,222,128,.12); --bad:#f87171; --bad-bg:rgba(248,113,113,.12);
+    --acc:#5b9cf6; --warn:#f5a524;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.55 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 24px 60px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12.5px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 10px}
+  .bar input[type=search]{flex:1 1 220px;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:8px 12px;font:inherit;outline:none}
+  .bar input[type=search]:focus{border-color:var(--acc)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:var(--card);color:var(--dim);border:0;padding:7px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:#25304a;color:var(--txt)}
+  label.chk{color:var(--dim);font-size:12.5px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;max-height:228px;overflow:auto;
+    padding:8px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+  .grid.folded{max-height:0;padding:0 8px;border-color:transparent;overflow:hidden}
+  .hb{background:none;border:1px solid transparent;border-radius:6px;padding:2px;cursor:pointer;color:var(--dim);font:inherit;
+    font-size:11.5px;text-align:center}
+  .hb img{width:100%;aspect-ratio:16/9;display:block;border-radius:4px;background:#222}
+  .hb:hover{border-color:var(--line);color:var(--txt)}
+  .hb.on{border-color:var(--acc);color:var(--txt)}
+  .hb span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head{display:flex;gap:16px;align-items:center;margin:20px 0 14px;flex-wrap:wrap}
+  .head img{width:144px;aspect-ratio:16/9;border-radius:8px}
+  .head h2{margin:0;font-size:24px}
+  .head .meta{color:var(--dim);font-size:13px}
+  .head .meta b{color:var(--txt)}
+  .toggle{margin-left:auto;font-size:12.5px;color:var(--acc);cursor:pointer;background:none;border:0;font:inherit}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:900px){.cols{grid-template-columns:1fr}.wrap{padding:16px 16px 48px}}
+  .col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 6px}
+  .col h3{margin:2px 4px 10px;font-size:15px;display:flex;align-items:baseline;gap:8px}
+  .col h3 small{color:var(--dim);font-weight:400;font-size:12px}
+  .row{border-top:1px solid var(--line);padding:9px 4px}
+  .row:first-of-type{border-top:0}
+  .rtop{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;cursor:pointer}
+  .rtop img{width:64px;aspect-ratio:16/9;border-radius:4px;display:block}
+  .nm{font-weight:600}
+  .nm .z{font-weight:400;font-size:11px;color:var(--dim2);border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:6px}
+  .meter{height:6px;background:#232835;border-radius:99px;margin-top:5px;overflow:hidden}
+  .meter i{display:block;height:100%;border-radius:99px}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .num .pt{font-size:17px;font-weight:700}
+  .num .wr{font-size:11.5px;color:var(--dim)}
+  .why{margin:7px 0 0 74px;display:flex;flex-direction:column;gap:4px}
+  .why .r{font-size:12.5px;border-radius:6px;padding:3px 8px}
+  .why .r.g{background:var(--good-bg);color:#bff3cf}
+  .why .r.b{background:var(--bad-bg);color:#fecaca}
+  .why .r.n{color:var(--dim2);padding-left:0;font-size:12px}
+  .q{display:none;margin:4px 0 2px 74px;border-left:2px solid var(--line);padding:2px 10px;color:var(--dim);font-size:12px}
+  .q div{margin:3px 0}
+  .q b{color:var(--txt);font-weight:600}
+  .row.open .q{display:block}
+  .more{margin:8px 4px 6px;color:var(--dim2);font-size:12px}
+  .help{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--dim);font-size:12.5px;line-height:1.75}
+  .help h4{margin:0 0 6px;color:var(--txt);font-size:14px}
+  .help b{color:var(--txt)}
+  .help ul{margin:4px 0;padding-left:18px}
+  .empty{color:var(--dim2);padding:14px 4px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>英雄克制查询</h1>
+  <div class="sub" id="sub"></div>
+
+  <div class="bar">
+    <input type="search" id="q" placeholder="搜英雄（中文名 / 英文名）">
+    <span class="seg" id="minG" title="对位局数下限：局数越多越可信"></span>
+    <span class="seg" id="topN"></span>
+    <label class="chk"><input type="checkbox" id="onlyWhy">只看有机制理由的</label>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div id="main"></div>
+
+  <div class="help">
+    <h4>怎么看</h4>
+    <ul>
+      <li><b>点</b>：对位优势，和助手选人推荐用的是同一套算法——对位胜率先向「按双方自身强度推算的期望」收缩（K=400 局），再减去这个期望，logit×25，50% 附近约等于百分点。
+        所以它是<b>扣掉英雄自身强弱之后</b>的克制量：原始胜率低于 50% 的对位也可能是正的（例如自己这个版本很弱，但打这个对手比平时多赢）。</li>
+      <li><b>原始胜率 ± 区间</b>：这个对位的实际胜率和 95% 误差。<b>「误差内」</b>= 和期望的差不到 2 个标准误，可能只是运气。</li>
+      <li><b>5 点大约是 55 对 45</b>：同水平时值得利用的小优势，不是选了就赢；水平差一档会被盖过去。</li>
+      <li><b>机制理由</b>只认几组官方原文能写明的硬对位：克敌机先 / 无视闪避 ↔ 闪避、显形 ↔ 隐身、破坏 ↔ 怕破坏的被动、无视技能免疫 ↔ 技能免疫、技能免疫 ↔ 不无视免疫的控制、
+        伤害随单位数放大（反射波 / 分裂 / 死亡爆炸 / 弹射）↔ 自己造多个单位的幻象 / 召唤、降低生命恢复 ↔ 治疗、原文写明的斩杀穿保命。
+        关键词从原文抽取，点一行能看到双方的官方原句。<b>绿色</b>= 这一方机制上压对面，<b>红色</b>= 对面机制上压这一方。</li>
+      <li>没有机制理由 ≠ 数据有错：很多克制来自节奏、对线、阵容（例如推进 vs 守高），原文里写不出来，这里就不编。</li>
+    </ul>
+  </div>
+</div>
+<script>
+const D = __DATA__;
+const H = {}; D.heroes.forEach(h => H[h.id] = h);
+const R = D.reasons;
+const state = {hero: null, minG: D.min_pair, top: 12, onlyWhy: false, q: ""};
+const MIN_OPTS = [500, 1000, 3000, 6000], TOP_OPTS = [[12, "前 12"], [25, "前 25"], [999, "全部"]];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const fmt = n => n.toLocaleString("en-US");
+const sign = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+
+$("sub").textContent = `版本 ${D.patch}（知识库 ${D.kb_patch}）· ${D.rank} · 天梯全英雄选择 · 最近 ${D.days} 天 ${fmt(D.matches)} 局（只算当前版本上线以后）· 数据和助手选人推荐同一份`;
+
+function seg(el, opts, key) {
+  el.innerHTML = opts.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; state[key] = +b.dataset.v; render(); };
+}
+seg($("minG"), MIN_OPTS.map(v => [v, `≥${v >= 1000 ? v / 1000 + "k" : v} 局`]), "minG");
+seg($("topN"), TOP_OPTS, "top");
+$("onlyWhy").onchange = e => { state.onlyWhy = e.target.checked; render(); };
+$("q").oninput = e => { state.q = e.target.value.trim().toLowerCase(); drawGrid(); };
+$("q").onkeydown = e => {
+  if (e.key !== "Enter") return;
+  const first = $("grid").querySelector(".hb"); if (first) pick(+first.dataset.id);
+};
+
+const sorted = D.heroes.slice().sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+function drawGrid() {
+  const q = state.q;
+  const list = sorted.filter(h => !q || h.name.includes(q) || h.en.toLowerCase().includes(q));
+  $("grid").innerHTML = list.map(h => `<button class="hb${h.id === state.hero ? " on" : ""}" data-id="${h.id}">
+      <img src="${h.img}" alt=""><span>${esc(h.name)}</span></button>`).join("") || `<div class="empty">没找到</div>`;
+}
+$("grid").onclick = e => { const b = e.target.closest(".hb"); if (b) pick(+b.dataset.id); };
+function pick(id) {
+  state.hero = id;
+  try { history.replaceState(null, "", "#" + id); } catch (_) {}
+  $("grid").classList.add("folded");
+  drawGrid(); render();
+  $("main").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+function reasonHTML(ids, cls) {
+  return ids.map(i => `<div class="r ${cls}">${esc(R[i].t)}</div>`).join("");
+}
+function quoteHTML(ids) {
+  return ids.map(i => R[i].q.map(([who, ab, s]) => `<div><b>${esc(who)} · ${esc(ab)}</b>：${esc(s)}</div>`).join("")).join("");
+}
+function rowHTML(r, side) {
+  const [e, pt, wr, g, ci, z, good, bad] = r, h = H[e];
+  // side = "over"：这个英雄克对面，主理由是 good；side = "under"：对面克这个英雄，主理由是 bad
+  const main = side === "over" ? good : bad, contra = side === "over" ? bad : good;
+  const color = pt > 0 ? "var(--good)" : "var(--bad)";
+  const w = Math.min(100, Math.abs(pt) / 6 * 100);
+  const why = main.length || contra.length
+    ? reasonHTML(main, side === "over" ? "g" : "b") + reasonHTML(contra, side === "over" ? "b" : "g")
+    : `<div class="r n">机制上没找到硬对位（数据上的克制）</div>`;
+  return `<div class="row" data-open>
+    <div class="rtop">
+      <img src="${h.img}" alt="">
+      <div><div class="nm">${esc(h.name)}${Math.abs(z) < 2 ? `<span class="z" title="和期望的差不到 2 个标准误">误差内</span>` : ""}</div>
+        <div class="meter"><i style="width:${w}%;background:${color}"></i></div></div>
+      <div class="num"><div class="pt" style="color:${color}">${sign(pt)}</div>
+        <div class="wr">${wr.toFixed(1)}% ±${ci.toFixed(1)} · ${fmt(g)} 局</div></div>
+    </div>
+    <div class="why">${why}</div>
+    ${main.length || contra.length ? `<div class="q">${quoteHTML(main.concat(contra))}</div>` : ""}
+  </div>`;
+}
+
+function render() {
+  document.querySelectorAll("#minG button").forEach(b => b.classList.toggle("on", +b.dataset.v === state.minG));
+  document.querySelectorAll("#topN button").forEach(b => b.classList.toggle("on", +b.dataset.v === state.top));
+  const id = state.hero;
+  if (!id) { $("main").innerHTML = `<div class="empty">点上面的英雄头像，或者搜名字回车。</div>`; return; }
+  const h = H[id];
+  let rows = (D.rows[id] || []).filter(r => r[3] >= state.minG);
+  const over = rows.filter(r => r[1] > 0 && (!state.onlyWhy || r[6].length)).sort((a, b) => b[1] - a[1]);
+  const under = rows.filter(r => r[1] < 0 && (!state.onlyWhy || r[7].length)).sort((a, b) => a[1] - b[1]);
+  const col = (title, note, list, side) => `<div class="col"><h3>${title}<small>${note}</small></h3>
+      ${list.slice(0, state.top).map(r => rowHTML(r, side)).join("") || `<div class="empty">没有符合条件的对位</div>`}
+      ${list.length > state.top ? `<div class="more">还有 ${list.length - state.top} 个，切「全部」看</div>` : ""}</div>`;
+  $("main").innerHTML = `
+    <div class="head"><img src="${h.img}" alt="">
+      <div><h2>${esc(h.name)}</h2>
+        <div class="meta">自身胜率 <b>${h.wr.toFixed(1)}%</b> · ${fmt(h.games)} 局 · 可比对位 ${rows.length} 个（≥${fmt(state.minG)} 局）</div></div>
+      <button class="toggle" id="chg">换英雄</button></div>
+    <div class="cols">
+      ${col(`${esc(h.name)} 克谁`, "选它时，对面有这些英雄更好打", over, "over")}
+      ${col(`谁克 ${esc(h.name)}`, "对面有这些英雄时慎选", under, "under")}
+    </div>`;
+  $("chg").onclick = () => { $("grid").classList.remove("folded"); $("q").focus(); window.scrollTo({top: 0, behavior: "smooth"}); };
+  document.querySelectorAll(".row .rtop, .row .why").forEach(el => el.onclick = () => el.closest(".row").classList.toggle("open"));
+}
+
+window.addEventListener("hashchange", () => { const id = +location.hash.slice(1); if (H[id] && id !== state.hero) pick(id); });
+const fromHash = +location.hash.slice(1);
+drawGrid();
+if (H[fromHash]) pick(fromHash); else render();
+</script>
+</body>
+</html>

@@ -63,6 +63,7 @@
 | 不填 key 也能用 | ✅ | — | [app](../dota_assistant/app/NOTES.md) |
 | 更新助手 + 查到新版本自己弹窗 | 🟡 | 更新真实发布走通过；自己弹窗下次发 Release 时看 | [app](../dota_assistant/app/NOTES.md) |
 | 队友战绩（独立页） | 🟡 | 没公开比赛数据的人显示成什么样没看过 | [domain](../dota_assistant/domain/NOTES.md) |
+| 英雄克制（独立页：点英雄看克谁 / 被谁克 + 官方原文理由） | ✅ | 12-07 加，控制面板顶栏按钮或点格子里的头像打开（第 95 节）；叠加层卡片上还没入口，打包版没试 | [domain](../dota_assistant/domain/NOTES.md) |
 | 对线优劣回测 + 实战记录 | 🟡 | GSI 的 kills / assists / level 没在真实推送见过 | [research](../dota_assistant/research/NOTES.md) |
 | 工程化重构（分层子包 + 门禁） | 🟡 已合并 main | 玩家用重构后的版本打一局天梯 | [docs/refactor](refactor/NOTES.md) |
 
@@ -244,3 +245,4 @@
 | 92 | 7.42 上线两周，克制 / 配合按新版本数据重跑到 72.7 万局（含分位置 / 对线刷新） | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
 | 93 | 克制数据重跑前后的对比：对位结构基本没变，变的是英雄自身强度；7.42a 后幻影刺客 / 力丸回落（研究脚本） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 94 | 英雄克制查询网页：选英雄看克谁 / 被谁克，带对位胜率误差和官方原文机制理由（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
+| 95 | 助手里的「英雄克制」页：控制面板按钮 / 点格子头像打开，数据现算、和选人推荐同一份 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |

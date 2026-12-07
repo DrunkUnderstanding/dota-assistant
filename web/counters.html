@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dota 选人助手 · 英雄克制</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="counters.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark"></span>英雄克制</div>
+  <div class="ct-tools">
+    <div class="field">
+      <span class="field-label" title="对位局数下限：局数越多越可信">对位局数</span>
+      <div class="seg" id="seg-min"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">显示</span>
+      <div class="seg" id="seg-top"></div>
+    </div>
+    <label class="switch" title="只留下官方技能原文写得出理由的对位"><input type="checkbox" id="only-why"><i></i>只看有机制理由的</label>
+  </div>
+</header>
+
+<main class="ct-main">
+  <aside class="card ct-side">
+    <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄（中文名 / 英文名），回车选第一个">
+    <div class="ct-grid" id="grid"></div>
+  </aside>
+  <section class="ct-view" id="view"></section>
+</main>
+
+<footer class="footer" id="footer"></footer>
+<script type="module" src="counters.js"></script>
+</body>
+</html>
