@@ -1,7 +1,13 @@
-# Dota 2 选人助手（自用）
+# Dota 2 选人助手
+
+简体中文 | [English](README.en.md)
 
 天梯全英雄选择的选人阶段，自动识别屏幕上双方已选的英雄，告诉你**这个位置拿谁**、为什么。
 推荐显示在游戏画面上的半透明叠加层里。（语音播报暂时默认关闭，`config.toml` 写 `voice = true` 能打开。）
+
+![选人阶段：对面每亮一个英雄，叠加层实时更新推荐和理由](docs/assets/demo-draft.gif)
+
+*演示用的是一局真实天梯的选人顺序，叠加层跟着每一手刷新。全分辨率静图见 [demo-draft-still.png](docs/assets/demo-draft-still.png)。*
 
 - 推荐依据：最近两周超凡入圣～冠绝一世的天梯对局（克制、配合、分位置强度）＋ 你自己最近 300 局天梯的英雄与战绩
 - 只读屏幕截图和 Valve 官方的 Game State Integration（GSI），**不读游戏内存、不注入、不代替操作**
