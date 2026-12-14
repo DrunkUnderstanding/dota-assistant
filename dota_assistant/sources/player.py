@@ -24,29 +24,32 @@ def rank_name(tier: int | None) -> str:
     return MEDALS.get(medal, "?") + (f" {star} 星" if star and medal < 8 else "")
 
 
-def _player_matches_stratz(cfg: Config, account_id: int | None = None, limit: int | None = None
+def _player_matches_stratz(cfg: Config, account_id: int | None = None, limit: int | None = None, *, since: int = 0
                            ) -> list[tuple[int, int, bool]]:
     """[(英雄 id, 位置 1~5 / 0=未解析, 是否赢)]，每页 100 局；不传 account_id 就是我自己（查队友战绩时传队友的）"""
     account_id, limit = account_id or cfg.account_id, limit or cfg.history_matches
     q = """query($id: Long!, $skip: Int) { player(steamAccountId: $id) {
              matches(request: {take: 100, skip: $skip, lobbyTypeIds: [7]}) {
-               players(steamAccountId: $id) { heroId position isVictory } } } }"""
+               startDateTime players(steamAccountId: $id) { heroId position isVictory } } } }"""
     out = []
     for skip in range(0, limit, 100):
         page = http._stratz(cfg, q, id=account_id, skip=skip)["player"]["matches"] or []
         for m in page:
+            if since and (m.get("startDateTime") or 0) < since:
+                continue
             pl = m["players"][0]
             pos = (pl["position"] or "").removeprefix("POSITION_")
             out.append((pl["heroId"], int(pos) if pos in stats._POSITIONS else 0, pl["isVictory"]))
-        if len(page) < 100:
+        if len(page) < 100 or (since and (page[-1].get("startDateTime") or 0) < since):
             break
     return out[:limit]
 
 
-def _player_matches_opendota(cfg: Config) -> list[tuple[int, int, bool]]:
+def _player_matches_opendota(cfg: Config, since: int) -> list[tuple[int, int, bool]]:
     matches = http._get(f"{http.OPENDOTA}/players/{cfg.account_id}/matches", limit=cfg.history_matches,
-                   lobby_type=7, project=["hero_id", "player_slot", "radiant_win"])
-    return [(m["hero_id"], 0, (m["player_slot"] < 128) == m["radiant_win"]) for m in matches]
+                   lobby_type=7, project=["hero_id", "player_slot", "radiant_win", "start_time"])
+    return [(m["hero_id"], 0, (m["player_slot"] < 128) == m["radiant_win"])
+            for m in matches if (m.get("start_time") or 0) >= since]
 
 
 def fetch_career(account_id: int, log=http._say) -> dict[str, list[int]] | None:
@@ -61,25 +64,26 @@ def fetch_career(account_id: int, log=http._say) -> dict[str, list[int]] | None:
     return career or None
 
 
-def fetch_player(cfg: Config, log=http._say) -> dict:
-    """段位 + 最近 cfg.history_matches 局天梯每个英雄在每个位置的局数 / 胜场。
+def fetch_player(cfg: Config, patch: tuple[str, int], log=http._say) -> dict:
+    """段位 + 当前版本最近 cfg.history_matches 局天梯每个英雄在每个位置的局数 / 胜场。
     有 STRATZ token 时带位置（未解析的局记为位置 0），否则全部记为位置 0。需要游戏里开了「公开比赛数据」。"""
     prof = http._get(f"{http.OPENDOTA}/players/{cfg.account_id}")
     matches = None
     if cfg.stratz_token:
         try:
-            matches = _player_matches_stratz(cfg)
+            matches = _player_matches_stratz(cfg, since=patch[1])
         except (RuntimeError, requests.RequestException) as e:
             # STRATZ 数据库偶尔整体超时（NPGSQL TIMEOUT）：先用 OpenDota 顶上，这次没有位置信息
             log(f"  STRATZ 拉不到对局（{e}），改用 OpenDota（不带位置）")
     if matches is None:
-        matches = _player_matches_opendota(cfg)
+        matches = _player_matches_opendota(cfg, patch[1])
     heroes: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for hero, pos, win in matches:
         heroes[str(hero)][str(pos)][0] += 1
         heroes[str(hero)][str(pos)][1] += win
     return {
         "fetched_at": int(time.time()),
+        "patch": patch[0], "since": patch[1],
         "account_id": cfg.account_id,
         "name": (prof.get("profile") or {}).get("personaname"),
         "rank_tier": prof.get("rank_tier"),
@@ -89,14 +93,14 @@ def fetch_player(cfg: Config, log=http._say) -> dict:
     }
 
 
-def update_player(cfg: Config, log=http._say) -> None:
+def update_player(cfg: Config, log=http._say, *, patch: tuple[str, int] | None = None) -> None:
     if cfg.duo_account_id:
         update_duo(cfg, log)
     if not cfg.account_id:
         return
     PLAYER_FILE.parent.mkdir(exist_ok=True)
     log("拉取个人数据 …")
-    me = fetch_player(cfg, log)
+    me = fetch_player(cfg, patch or stats.require_patch(log), log)
     PLAYER_FILE.write_text(json.dumps(me, ensure_ascii=False), encoding="utf-8")
     by_pos: dict[str, int] = defaultdict(int)
     for v in me["heroes"].values():
@@ -105,7 +109,7 @@ def update_player(cfg: Config, log=http._say) -> None:
     dist = " ".join(f"{p}号位 {by_pos[p]}" for p in stats._POSITIONS) + f" 未解析 {by_pos['0']}"
     log(f"  {me['name']} | {rank_name(me['rank_tier'])} | 最近 {me['matches']} 局天梯：{dist}")
     if not me["matches"]:
-        log("  没拿到对局记录：检查游戏设置里是否开了「公开比赛数据」")
+        log("  本版本暂无公开天梯记录")
     if me["career"]:
         log(f"  生涯 {sum(g for g, _ in me['career'].values())} 局，打过 {cfg.familiar_games} 局以上的英雄 "
             f"{sum(g >= cfg.familiar_games for g, _ in me['career'].values())} 个")
@@ -133,6 +137,9 @@ def load_player(cfg: Config) -> dict | None:
     me = json.loads(PLAYER_FILE.read_text(encoding="utf-8"))
     if me.get("account_id") != cfg.account_id:
         return None
+    patch = stats.known_patch()
+    if not patch or not stats.matches_patch(me, patch):
+        me["heroes"], me["matches"] = {}, 0  # 生涯局数仍可用于熟练度分组
     me["heroes"] = {int(h): {int(pos): tuple(gw) for pos, gw in v.items()} for h, v in me["heroes"].items()}
     me["career"] = _career(me.get("career"))
     return me

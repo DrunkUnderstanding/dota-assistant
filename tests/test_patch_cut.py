@@ -1,10 +1,13 @@
 """版本更新以后的胜率只用更新以后的数据（玩家 2026-11-19 定）：上线时间怎么取、克制 / 配合按 start_time 切、
 STRATZ 分位置 / 对线挑哪一周、版本是这周中间上的时候怎么办。全部假接口，不联网。"""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from dota_assistant.core.config import Config
-from dota_assistant.sources import http, stats
+from dota_assistant.sources import http, player, stats
 
 W = stats.WEEK
 CUR = 2968 * W                    # 2026-11-19 00:00 UTC（星期四），STRATZ 的一周从这开始
@@ -13,8 +16,10 @@ CFG = Config(rank_min=7, rank_max=8, days=14, stratz_token="x")
 
 
 class PatchStartTest(unittest.TestCase):
-    def fake_get(self, od, valve):
+    def fake_get(self, od, valve, news=()):
         def get(url, **params):
+            if url == stats.STEAM_NEWS:
+                return {"appnews": {"newsitems": news}}
             if "constants/patch" in url:
                 if isinstance(od, Exception):
                     raise od
@@ -32,39 +37,36 @@ class PatchStartTest(unittest.TestCase):
         with mock.patch.object(http, "_get", self.fake_get(self.OD, valve)):
             self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42", 1795037287))
 
-    def test_letter_patch_not_new_version(self):
-        """玩家 2026-11-25 定：字母小版本不切数据，还按 7.42 真上线的时刻算"""
+    def test_letter_patch_uses_its_own_announcement(self):
         valve = [{"patch_number": "7.41f", "patch_timestamp": 1789455600},
                  {"patch_number": "7.42", "patch_timestamp": 1794988800},
-                 {"patch_number": "7.42a", "patch_timestamp": 1795507200},
-                 {"patch_number": "7.42b", "patch_timestamp": 1796000000}]
-        with mock.patch.object(http, "_get", self.fake_get(self.OD, valve)):
-            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42", 1795037287))
-        down = http.APIError("x")                       # OpenDota 拉不到：取 Valve 那边 7.42 第一项
-        with mock.patch.object(http, "_get", self.fake_get(down, valve)):
-            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42", 1794988800))
+                 {"patch_number": "7.42a", "patch_timestamp": 1795507200}]
+        news = [{"title": "7.42 Gameplay Update", "date": 1795032046},
+                {"title": "7.42a Gameplay Patch", "date": 1795563544}]
+        for od in (self.OD, http.APIError("x")):
+            with mock.patch.object(http, "_get", self.fake_get(od, valve, news)):
+                self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42a", 1795563544))
+        valve.append({"patch_number": "7.42b", "patch_timestamp": 1796000000})
+        with mock.patch.object(http, "_get", self.fake_get(self.OD, valve, news)):
+            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42b", 1796000000 + 86400))
 
     def test_new_major_before_opendota(self):
         valve = [{"patch_number": "7.42b", "patch_timestamp": 1796000000},
                  {"patch_number": "7.43", "patch_timestamp": 1797000000}]   # OpenDota 还没收录 7.43
         with mock.patch.object(http, "_get", self.fake_get(self.OD, valve)):
-            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.43", 1797000000))
+            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.43", 1797000000 + 86400))
 
     def test_one_source_down(self):
         down = http.APIError("x")
-        with mock.patch.object(http, "_get", self.fake_get(down, [{"patch_number": "7.42", "patch_timestamp": 5}])):
-            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42", 5))
-        with mock.patch.object(http, "_get", self.fake_get(down, [{"patch_number": "7.42a", "patch_timestamp": 5}])):
-            self.assertEqual(stats.patch_start(log=lambda m: None), ("7.42", 5))
-        with mock.patch.object(http, "_get", self.fake_get(down, down)):
-            self.assertIsNone(stats.patch_start(log=lambda m: None))
+        for od in (self.OD, down):
+            with mock.patch.object(http, "_get", self.fake_get(od, down)):
+                with self.assertRaises(http.APIError):
+                    stats.require_patch(log=lambda m: None)
 
 
 class StratzWeekTest(unittest.TestCase):
-    def test_old_patch_keeps_default(self):
-        self.assertIsNone(stats.stratz_week(("7.41f", CUR - 3 * W), now=CUR + 100))
-        self.assertIsNone(stats.stratz_week(None, now=CUR + 100))
-        self.assertIsNone(stats.stratz_week(("x", CUR - W), now=CUR + 100))     # 上个整周正好从上线那一刻开始
+    def test_old_patch_explicit_week(self):
+        self.assertEqual(stats.stratz_week(("7.41f", CUR - 3 * W), now=CUR + 100), CUR)
 
     def test_patch_before_this_week(self):
         self.assertEqual(stats.stratz_week(P742, now=CUR + 3600), CUR)          # 7.42：当周是上线以后才开始的
@@ -72,7 +74,7 @@ class StratzWeekTest(unittest.TestCase):
 
     def test_patch_mid_week(self):
         self.assertIs(stats.stratz_week(("x", CUR + 86400), now=CUR + 2 * 86400), False)
-        self.assertIsNone(stats.stratz_week(("x", CUR + 86400), now=CUR + 2 * W + 1))   # 再过一个整周就恢复默认
+        self.assertEqual(stats.stratz_week(("x", CUR + 86400), now=CUR + 2 * W + 1), CUR + 2 * W)
 
 
 class FetchStatsTest(unittest.TestCase):
@@ -85,11 +87,14 @@ class FetchStatsTest(unittest.TestCase):
             self.assertEqual(http._sql("SELECT 150 a, 1 b"), [{"a": 150, "b": 1}])
         self.assertGreaterEqual(sleep.call_args.args[0], 60)
 
-    def run_fetch(self, patch, now):
+    def run_fetch(self, patch, now, probes=()):
         sqls = []
+        times = iter(probes)
 
         def sql(q):
             sqls.append(q)
+            if q.startswith("SELECT start_time"):
+                return [{"start_time": next(times, 1)}]
             return [{"m": 9_095_964_277}] if "min(match_id)" in q else []
         with mock.patch.object(http, "_get", return_value=[{"match_id": 9_097_453_426}]), \
                 mock.patch.object(http, "_sql", sql), mock.patch.object(stats.time, "time", return_value=now):
@@ -101,7 +106,7 @@ class FetchStatsTest(unittest.TestCase):
         self.assertEqual(out["since"], P742[1])
         self.assertEqual(out["patch"], "7.42")
         self.assertEqual(out["lo_id"], 9_095_964_276)                  # 从上线后第一局开始，不是往前 14 天
-        chunks = [q for q in sqls if "min(match_id)" not in q]
+        chunks = [q for q in sqls if q.startswith("WITH m")]
         self.assertTrue(chunks)
         self.assertTrue(all(f"start_time >= {P742[1]}" in q for q in chunks))
 
@@ -121,14 +126,57 @@ class FetchStatsTest(unittest.TestCase):
         ago = (now - P742[1]) / 86400
         self.assertEqual(out["since"], P742[1])
         self.assertEqual(out["lo_id"], 9_097_453_426 - int((ago + 1) * stats.IDS_PER_DAY) - 1)
-        chunks = [q for q in sqls if "min(match_id)" not in q]
+        chunks = [q for q in sqls if q.startswith("WITH m")]
         self.assertTrue(chunks and all(f"start_time >= {P742[1]}" in q for q in chunks))
 
-    def test_old_patch_unchanged(self):
-        out, sqls = self.run_fetch(("7.41f", 1789455600), now=CUR)
+    def test_old_patch_still_filters_and_extends_short_id_estimate(self):
+        out, sqls = self.run_fetch(("7.41f", 1789455600), now=CUR, probes=[CUR - W])
         self.assertIsNone(out["since"])
-        self.assertEqual(out["lo_id"], 9_097_453_426 - 14 * stats.IDS_PER_DAY)
-        self.assertFalse(any("start_time" in q for q in sqls))
+        self.assertEqual(out["sample_start"], CUR - 2 * W)
+        self.assertLess(out["lo_id"], 9_097_453_426 - 14 * stats.IDS_PER_DAY)
+        chunks = [q for q in sqls if q.startswith("WITH m")]
+        self.assertTrue(chunks and all(f"start_time >= {CUR - 2 * W}" in q for q in chunks))
+
+
+class PatchCacheTest(unittest.TestCase):
+    def test_patch_change_rejects_previous_files_even_if_refresh_fails(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(stats, "DATA_DIR", Path(d)), \
+                mock.patch.object(stats, "OPENDOTA_POSITIONS", Path(d) / "od.json"), \
+                mock.patch.object(player, "PLAYER_FILE", Path(d) / "player.json"), \
+                mock.patch.object(stats, "patch_start", side_effect=[P742, ("7.42a", CUR + 100)]):
+            stats.require_patch()
+            data = {"patch": "7.42", "since": P742[1], "heroes": {"1": {"1": [10, 5]}},
+                    "positions": {"1": {"1": {"2": [3, 1]}}}, "account_id": 1, "matches": 10}
+            for p in (stats.stats_path(CFG), stats.positions_path(CFG), stats.lanes_path(CFG), player.PLAYER_FILE):
+                p.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(stats.load_stats(CFG)["matches"], 10)
+            self.assertTrue(stats.load_lanes(CFG))
+            stats.require_patch()
+            with self.assertRaises(FileNotFoundError):
+                stats.load_stats(CFG)
+            self.assertIsNone(stats.load_positions(CFG))
+            self.assertIsNone(stats.load_lanes(CFG))
+            self.assertEqual(player.load_player(Config(account_id=1))["heroes"], {})
+
+    def test_midweek_patch_hides_old_brief_data(self):
+        from dota_assistant.domain import brief
+        with mock.patch.object(stats, "known_patch", return_value=("7.42a", CUR + 1)), \
+                mock.patch.object(stats.time, "time", return_value=CUR + 86400), \
+                mock.patch.object(brief, "_cached", side_effect=AssertionError("不能读取旧周")):
+            self.assertFalse(brief.fetch_curves(CFG))
+            self.assertFalse(brief.fetch_hero(CFG, 1, 1))
+
+    def test_player_both_sources_filter_start_and_skip_missing_time(self):
+        cfg = Config(account_id=1, stratz_token="x")
+        times = (CUR, CUR - 1, None)
+        page = [{"startDateTime": t, "players": [{"heroId": 1, "position": "POSITION_1", "isVictory": True}]}
+                for t in times]
+        od = [{"start_time": t, "hero_id": 1, "player_slot": 0, "radiant_win": True} for t in times]
+        for result, pos in (({"player": {"matches": page}}, "1"), (http.APIError("超时"), "0")):
+            with mock.patch.object(http, "_stratz", side_effect=[result]), \
+                    mock.patch.object(http, "_get", side_effect=lambda url, **kw: od if url.endswith("/matches") else {}):
+                me = player.fetch_player(cfg, ("7.42a", CUR), log=lambda m: None)
+            self.assertEqual(me["heroes"], {"1": {pos: [1, 1]}})
 
 
 class StratzPositionsTest(unittest.TestCase):
@@ -171,19 +219,12 @@ class StratzPositionsTest(unittest.TestCase):
             self.assertIsNone(stats.fetch_lanes(CFG, [1], log=lambda m: None, patch=("x", CUR + 86400)))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StartupUpdateTest(unittest.TestCase):
     """启动时要不要全量更新：克制数据是新版本上线前拉的马上更新，上线头几天一天一更"""
 
     def setUp(self):
-        import json
         import os
-        import tempfile
         import time
-        from pathlib import Path
         from dota_assistant.app import start
         self.start, self.json, self.os, self.time = start, json, os, time
         self.tmp = tempfile.TemporaryDirectory()
@@ -208,18 +249,35 @@ class StartupUpdateTest(unittest.TestCase):
         self.assertIn("第一次", self.reason(None))
 
     def test_fresh_same_patch(self):
-        now = self.write(5, patch="7.42", since=None)
+        now = self.write(5, patch="7.42", sample_start=int(self.time.time()) - 86400)
         self.assertIsNone(self.reason(("7.42", int(now - 10 * 86400))))
+        self.assertIn("7.42a 上线了", self.reason(("7.42a", int(now - 2 * 86400))))
 
     def test_new_patch_after_fetch(self):
         now = self.write(5)
         self.assertIn("7.43 上线了", self.reason(("7.43", int(now - 3600))))
 
+    def test_recent_fetch_without_patch_cut_is_not_evidence(self):
+        now = self.write(1, patch="7.42a", since=None)
+        self.assertIn("7.42a", self.reason(("7.42a", int(now - 20 * 86400))))
+
+    def test_failed_refresh_only_falls_back_within_patch(self):
+        from dota_assistant.app import update
+        self.write(1, patch="7.42a", since=CUR)
+        with mock.patch.object(stats, "patch_start", side_effect=[("7.42a", CUR), None, ("7.42b", CUR + 1)]), \
+                mock.patch.object(update, "update", side_effect=http.APIError("超时")), \
+                mock.patch("builtins.print"):
+            stats.require_patch()
+            self.start.ensure_data(CFG)  # 暂时断网，上次确认的仍是 7.42a
+            with self.assertRaisesRegex(RuntimeError, "没有可用的当前版本胜率"):
+                self.start.ensure_data(CFG)  # 已确认 7.42b，不能回退到 7.42a
+
     def test_early_patch_daily(self):
-        now = self.write(25, patch="7.42", since=1)
-        self.assertIn("一天一更", self.reason(("7.42", int(now - 2 * 86400))))
-        self.write(5, patch="7.42", since=1)
-        self.assertIsNone(self.reason(("7.42", int(now - 2 * 86400))))
+        since = int(self.time.time()) - 2 * 86400
+        self.write(25, patch="7.42", since=since)
+        self.assertIn("一天一更", self.reason(("7.42", since)))
+        self.write(5, patch="7.42", since=since)
+        self.assertIsNone(self.reason(("7.42", since)))
 
     def test_offline_keeps_data(self):
         self.write(5)
@@ -231,7 +289,7 @@ class StartupUpdateTest(unittest.TestCase):
 
 
 class EnsureKbTest(unittest.TestCase):
-    """知识库跟到字母小版本（玩家 2026-11-25 定：小版本不切胜率数据，但知识库要换）：每次启动问一下 Valve 当前版本"""
+    """知识库也跟到字母小版本：每次启动问一下 Valve 当前版本"""
 
     def run_ensure(self, local, current):
         from dota_assistant import kb
@@ -307,3 +365,7 @@ class NewHeroTest(unittest.TestCase):
             self.assertEqual(saved["items"], old["items"])
             self.assertEqual(get.call_args_list, [mock.call(f"{kb.FEED}/herodata?language=schinese&hero_id=150")] * 2)
             icons.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

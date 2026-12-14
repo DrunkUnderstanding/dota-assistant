@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -18,39 +19,38 @@ WEEK = 7 * 86400          # STRATZ 按周分桶：周 = 从 1970-01-01（星期�
 # ---------- 当前版本上线时间（玩家 2026-11-19 定：版本更新以后的胜率只用更新以后的数据） ----------
 
 VALVE_PATCHES = "https://www.dota2.com/datafeed/patchnoteslist"
+STEAM_NEWS = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/"
 
 
 def patch_start(log=http._say) -> tuple[str, int] | None:
-    """(大版本号, 大版本上线时间 unix 秒)。**字母小版本不算新版本**（玩家 2026-11-25 定：7.42a 这种小平衡补丁不切数据，
-    胜率从 7.42 上线一直算下去），两个来源取晚的那个：
-    - OpenDota `constants/patch`：只有大版本（7.42），时间是真正上线的时刻（7.42 是 11-18 21:28 UTC，和 STRATZ 分小时出场率翻倍对得上）；
-    - Valve datafeed 更新日志：带字母小版本（7.42a），取最新大版本的第一项（不带字母的 7.42），时间只到当天（7.42 写的 08:00 UTC，比真上线早 13 小时）。
-    OpenDota 还没收录新大版本时就用 Valve 的时间，会多算进当天上线前几个小时的局，可以接受。
-    两个都拉不到返回 None（不按版本切，照旧按天数）。知识库要跟到字母小版本，那边自己看（kb.current_patch）"""
-    found: list[tuple[int, str]] = []
-    try:
-        od = http._get(f"{http.OPENDOTA}/constants/patch")
-        last = max(od, key=lambda p: p["date"])
-        found.append((int(_iso_ts(last["date"])), major(str(last["name"]))))
-    except (*http.NETWORK_ERRORS, KeyError, ValueError, TypeError) as e:
-        log(f"  OpenDota 版本表没拉到（{e}）")
+    """完整版本号和统计起点（unix 秒）。OpenDota 通常只列大版本，不能单独用来判定当前版本。"""
     try:
         vp = http._get(VALVE_PATCHES, language="schinese")["patches"]
-        cur = major(str(max(vp, key=lambda p: p["patch_timestamp"])["patch_number"]))
-        first = min((p for p in vp if major(str(p["patch_number"])) == cur), key=lambda p: p["patch_timestamp"])
-        found.append((int(first["patch_timestamp"]), cur))
+        cur = max(vp, key=lambda p: _patch_key(str(p["patch_number"])))
+        name, day = str(cur["patch_number"]), int(cur["patch_timestamp"])
     except (*http.NETWORK_ERRORS, KeyError, ValueError, TypeError) as e:
         log(f"  Valve 更新日志没拉到（{e}）")
-    if not found:
         return None
-    ts, _ = max(found)
-    name = max((n for _, n in found), key=_patch_key)    # OpenDota 还没收录新大版本时取 Valve 的（7.43 比 7.42 新）
-    return name, ts
-
-
-def major(name: str) -> str:
-    """'7.42a' → '7.42'（字母小版本归到大版本）"""
-    return name.rstrip("abcdefghijklmnopqrstuvwxyz")
+    if not _patch_key(name)[1]:   # OpenDota 没有字母补丁的时间，不为它占用限额
+        try:
+            od = http._get(f"{http.OPENDOTA}/constants/patch")
+            last = max(od, key=lambda p: _patch_key(str(p["name"])))
+            if _patch_key(str(last["name"])) > _patch_key(name):
+                return None  # Valve 版本表滞后，不能继续统计上一版
+            if last["name"] == name:
+                return name, max(day, int(_iso_ts(last["date"])))
+        except (*http.NETWORK_ERRORS, KeyError, ValueError, TypeError) as e:
+            log(f"  OpenDota 版本表没拉到（{e}）")
+    # Valve 的 patch_timestamp 只精确到日。字母补丁用官方 Steam 公告的发布时间，不能从当天零点算。
+    try:
+        news = http._get(STEAM_NEWS, appid=570, count=30, maxlength=80, feeds="steam_community_announcements")
+        for item in news["appnews"]["newsitems"]:
+            if re.search(rf"\b{re.escape(name)}\b", item["title"], re.I):
+                return name, max(day, int(item["date"]))
+    except (*http.NETWORK_ERRORS, KeyError, ValueError, TypeError) as e:
+        log(f"  Steam 公告没拉到（{e}）")
+    log(f"  {name} 只有更新日期，跳过更新当天的对局")
+    return name, day + 86400
 
 
 def _iso_ts(s: str) -> float:
@@ -60,21 +60,45 @@ def _iso_ts(s: str) -> float:
 
 def _patch_key(name: str) -> tuple:
     """'7.41f' → (7, 41, 'f')，比大小用"""
-    head = major(name)
+    head = name.rstrip("abcdefghijklmnopqrstuvwxyz")
     nums = tuple(int(x) for x in head.split(".") if x.isdigit())
     return nums, name[len(head):]
 
 
-def stratz_week(patch: tuple[str, int] | None, now: float | None = None) -> int | None | bool:
-    """STRATZ 分位置 / 对线按周取，挑哪一周（2026-11-20 实测：不写 week 给的是上一个整周，写了给那一周、还没过完的当周也给）：
-    - None：上一个整周都在当前版本里（或不知道版本），照旧不写 week；
-    - 当周开始的 unix 秒：上一个整周有一部分是旧版本，但当周是在上线以后才开始的，用当周（没过完、局少一点）；
-    - False：版本是这周中间上的，没有哪一周全是新版本（分位置改按天 / 小时凑，对线先不显示）"""
+def known_patch() -> tuple[str, int] | None:
+    """最后一次联网确认的补丁。即使后续下载失败，也能拒绝其他版本的缓存。"""
+    path = DATA_DIR / "current_patch.json"
+    if not path.exists():
+        return None
+    info = json.loads(path.read_text(encoding="utf-8"))
+    return info["patch"], info["start"]
+
+
+def require_patch(log=http._say) -> tuple[str, int]:
+    patch = patch_start(log)
     if not patch:
-        return None
+        raise http.APIError("无法确认当前完整版本，暂停刷新胜率")
+    previous = known_patch()
+    if previous and _patch_key(patch[0]) < _patch_key(previous[0]):
+        raise http.APIError(f"版本表落后于本机已确认的 {previous[0]}，暂停刷新胜率")
+    if patch != previous:
+        DATA_DIR.mkdir(exist_ok=True)
+        path = DATA_DIR / "current_patch.json"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"patch": patch[0], "start": patch[1]}), encoding="utf-8")
+        tmp.replace(path)
+    return patch
+
+
+def matches_patch(raw: dict, patch: tuple[str, int]) -> bool:
+    """核对版本和实际样本下界，旧版未标时间的统计不能证明没有混入上一版。"""
+    start = raw.get("sample_start") or raw.get("week") or raw.get("since")
+    return raw.get("patch") == patch[0] and bool(start and start >= patch[1])
+
+
+def stratz_week(patch: tuple[str, int], now: float | None = None) -> int | bool:
+    """显式请求当前周。周中刚换版本时分位置改按天 / 小时凑，对线先不显示。"""
     cur = int((time.time() if now is None else now) // WEEK * WEEK)
-    if patch[1] <= cur - WEEK:
-        return None
     return cur if patch[1] <= cur else False
 
 
@@ -86,10 +110,9 @@ def _bracket_sql(cfg: Config) -> str:
     return f"AND avg_rank_tier BETWEEN {lo} AND {hi}" if (lo or hi != 99) else ""
 
 
-def _chunk_queries(lo_id: int, hi_id: int, bracket: str, since: int = 0) -> tuple[str, str]:
-    after = f"AND start_time >= {since} " if since else ""
+def _chunk_queries(lo_id: int, hi_id: int, bracket: str, since: int) -> tuple[str, str]:
     base = (f"SELECT radiant_team r, dire_team d, radiant_win w FROM public_matches "
-            f"WHERE match_id > {lo_id} AND match_id <= {hi_id} {after}AND game_mode = 22 AND lobby_type = 7 "
+            f"WHERE match_id > {lo_id} AND match_id <= {hi_id} AND start_time >= {since} AND game_mode = 22 AND lobby_type = 7 "
             f"AND duration >= {MIN_DURATION} AND NOT (0 = ANY(radiant_team)) AND NOT (0 = ANY(dire_team)) "
             f"{bracket}")
     vs = (f"WITH m AS ({base}) SELECT a.h a, b.h b, count(*) g, "
@@ -104,13 +127,12 @@ def _chunk_queries(lo_id: int, hi_id: int, bracket: str, since: int = 0) -> tupl
     return vs, syn
 
 
-def fetch_stats(cfg: Config, log=http._say, patch: tuple[str, int] | None = None) -> dict:
-    """patch = patch_start() 的结果：上线不到 cfg.days 天就只统计上线以后的局（start_time 精确切）"""
+def fetch_stats(cfg: Config, log=http._say, *, patch: tuple[str, int]) -> dict:
+    """天数和完整补丁取交集。match_id 只用来分块，所有分块都用对局开始时间过滤。"""
     latest = max(m["match_id"] for m in http._get(f"{http.OPENDOTA}/publicMatches"))
     start = latest - cfg.days * IDS_PER_DAY
-    since = 0
-    if patch and patch[1] > time.time() - cfg.days * 86400:
-        since = patch[1]
+    since = max(patch[1], int(time.time()) - cfg.days * 86400)
+    if since == patch[1]:
         # 上线后第一局的 match_id（explorer 一次 min，平时约 2 秒）；IDS_PER_DAY 只是估算，多往前留一天
         try:
             rows = http._sql(f"SELECT min(match_id) m FROM public_matches "
@@ -124,6 +146,16 @@ def fetch_stats(cfg: Config, log=http._say, patch: tuple[str, int] | None = None
             log(f"  上线后第一局没查到（{e}），按上线时长估算起点")
         start = max(start, first - 1)
         log(f"  {patch[0]} 上线不到 {cfg.days} 天，只统计上线以后的局")
+    # 活动期间一天能增长近 300 万个编号。按索引抽查估算起点，必要时向前扩，避免 14 天只拉到 9 天。
+    try:
+        while start > 0:
+            rows = http._sql(f"SELECT start_time FROM public_matches WHERE match_id <= {start} "
+                             "ORDER BY match_id DESC LIMIT 1")
+            if not rows or int(rows[0]["start_time"]) < since:
+                break
+            start -= max(CHUNK_IDS, int((int(rows[0]["start_time"]) - since) / 86400 * IDS_PER_DAY))
+    except http.NETWORK_ERRORS as e:
+        log(f"  核对编号范围失败（{e}），按估算范围统计")
     bracket = _bracket_sql(cfg)
 
     vs = defaultdict(lambda: [0, 0])    # (a,b) -> [a 打 b 的局数, a 赢的局数]
@@ -164,8 +196,9 @@ def fetch_stats(cfg: Config, log=http._say, patch: tuple[str, int] | None = None
         "lo_id": start,          # 统计用到的 match_id 范围；回测只用 hi_id 之后的对局，避免拿考题当答案
         "hi_id": latest,
         "days": cfg.days,
-        "since": since or None,  # 有值 = 版本上线不到 days 天，只统计这之后开始的局（unix 秒）
-        "patch": patch[0] if patch else None,
+        "since": since if since == patch[1] else None,  # 展示「上线以来」还是「最近 N 天」
+        "sample_start": since,
+        "patch": patch[0],
         "rank_min": cfg.rank_min,
         "rank_max": cfg.rank_max,
         "matches": matches // 25,
@@ -185,24 +218,22 @@ _POSITIONS = ("1", "2", "3", "4", "5")
 POSITION_MIN_MINUTES = 30
 
 
-def fetch_positions(cfg: Config, patch: tuple[str, int] | None = None, log=http._say) -> dict:
+def fetch_positions(cfg: Config, patch: tuple[str, int], log=http._say) -> dict:
     """{英雄 id: {位置 1~5: [局数, 胜场]}}，STRATZ 对应段位、只算打到 POSITION_MIN_MINUTES 分钟的局。
     STRATZ 不分时间的 stats 给的是「打到 maxTime 分钟还没结束」的局数 / 胜场，maxTime 不写默认 35（2026-10-26 实测），
-    写 0 是全部对局。默认取上一个整周；新版本上线不满一周时改取上线以后的（见 stratz_week）"""
+    写 0 是全部对局。只用当前版本的时间桶（见 stratz_week）"""
     week = stratz_week(patch)
     if week is False:
         return _positions_since(cfg, patch, log)
     q = """query($b: [RankBracketBasicEnum], $mx: Int, $w: Long) { heroStats { stats(bracketBasicIds: $b, groupByPosition: true,
              maxTime: $mx, week: $w) { heroId position matchCount winCount } } }"""
-    if week:
-        log(f"  {patch[0]} 上线不满一周，只取上线以后这周的")
     out: dict[str, dict[str, list[int]]] = defaultdict(dict)
     for r in http._stratz(cfg, q, b=http._stratz_brackets(cfg), mx=POSITION_MIN_MINUTES, w=week)["heroStats"]["stats"]:
         pos = (r["position"] or "").removeprefix("POSITION_")
         if pos in _POSITIONS:
             out[str(r["heroId"])][pos] = [r["matchCount"], r["winCount"]]
     return {"fetched_at": int(time.time()), "brackets": http._stratz_brackets(cfg), "min_minutes": POSITION_MIN_MINUTES,
-            "week": week, "patch": patch[0] if patch else None, "heroes": out}
+            "week": week, "patch": patch[0], "heroes": out}
 
 
 def _positions_since(cfg: Config, patch: tuple[str, int], log=http._say) -> dict:
@@ -235,19 +266,27 @@ def positions_path(cfg: Config) -> Path:
 OPENDOTA_POSITIONS = DATA_DIR / "positions_opendota.json"
 
 
+def _current_cache(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    patch = known_patch()
+    return raw if patch and matches_patch(raw, patch) else None
+
+
 def positions_source(cfg: Config) -> str | None:
     """分位置数据从哪来：'stratz' / 'opendota'（没 token 时凑的）/ None（都没有，推荐按定位标签粗筛位置）"""
-    return "stratz" if positions_path(cfg).exists() else "opendota" if OPENDOTA_POSITIONS.exists() else None
+    return "stratz" if _current_cache(positions_path(cfg)) else "opendota" if OPENDOTA_POSITIONS.exists() else None
 
 
 def load_positions(cfg: Config) -> dict[int, dict[int, tuple[int, int]]] | None:
     """有 STRATZ 的（填过 token，或打包版自带的）用它，没有再用 OpenDota 凑的"""
-    p = positions_path(cfg)
-    if not p.exists():
-        p = OPENDOTA_POSITIONS
-    if not p.exists():
-        return None
-    raw = json.loads(p.read_text(encoding="utf-8"))["heroes"]
+    data = _current_cache(positions_path(cfg))
+    if not data:
+        if not OPENDOTA_POSITIONS.exists():
+            return None
+        data = json.loads(OPENDOTA_POSITIONS.read_text(encoding="utf-8"))
+    raw = data["heroes"]
     return {int(h): {int(pos): tuple(gw) for pos, gw in v.items()} for h, v in raw.items()}
 
 
@@ -256,7 +295,7 @@ def load_positions(cfg: Config) -> dict[int, dict[int, tuple[int, int]]] | None:
 LANE_BATCH = 20
 
 
-def fetch_lanes(cfg: Config, hero_ids: list[int], log=http._say, patch: tuple[str, int] | None = None) -> dict | None:
+def fetch_lanes(cfg: Config, hero_ids: list[int], log=http._say, *, patch: tuple[str, int]) -> dict | None:
     """{位置: {英雄: {对线英雄: [线数, 赢线 − 输线]}}}（赢 / 输都含碾压；对线英雄不分他打几号位），STRATZ 对应段位最近的天梯。
     和分位置一样按 stratz_week 挑周；版本是这周中间上的（laneOutcome 只能按周取）返回 None：先不显示对线，不拿旧版本的凑"""
     week = stratz_week(patch)
@@ -277,7 +316,7 @@ def fetch_lanes(cfg: Config, hero_ids: list[int], log=http._say, patch: tuple[st
                                                        - r["lossCount"] - r["stompLossCount"]] for r in rs or []}
         out[pos] = rows
         log(f"  {pos} 号位：{len(rows)} 个英雄，{sum(v[0] for r in rows.values() for v in r.values())} 条对位记录")
-    return {"fetched_at": int(time.time()), "brackets": br, "week": week, "patch": patch[0] if patch else None,
+    return {"fetched_at": int(time.time()), "brackets": br, "week": week, "patch": patch[0],
             "positions": out}
 
 
@@ -287,16 +326,17 @@ def lanes_path(cfg: Config) -> Path:
 
 def load_lanes(cfg: Config) -> dict[int, dict[int, dict[int, tuple[int, int]]]] | None:
     """{位置: {英雄: {对线英雄: (线数, 赢线 − 输线)}}}；没拉过（没 token / 还没 update）返回 None"""
-    p = lanes_path(cfg)
-    if not p.exists():
+    data = _current_cache(lanes_path(cfg))
+    if not data:
         return None
-    raw = json.loads(p.read_text(encoding="utf-8"))["positions"]
+    raw = data["positions"]
     return {int(pos): {int(h): {int(e): tuple(v) for e, v in row.items()} for h, row in heroes.items()}
             for pos, heroes in raw.items()}
 
 
 def load_stats(cfg: Config) -> dict:
     p = stats_path(cfg)
-    if not p.exists():
-        raise FileNotFoundError(f"没有数据文件 {p.name}，先运行：python -m dota_assistant update")
-    return json.loads(p.read_text(encoding="utf-8"))
+    data = _current_cache(p)
+    if not data:
+        raise FileNotFoundError(f"没有当前版本的统计 {p.name}，先运行：python -m dota_assistant update")
+    return data

@@ -84,6 +84,8 @@ def fetch_positions_opendota(db: HeroDB, log=http._say) -> dict:
 
 def update(cfg: Config, log=http._say) -> None:
     DATA_DIR.mkdir(exist_ok=True)
+    patch = stats_mod.require_patch(log)
+    log(f"当前版本 {patch[0]}，只统计 {time.strftime('%Y-%m-%d %H:%M', time.localtime(patch[1]))} 以后开始的对局")
     log("拉取英雄表 …")
     heroes = assets.fetch_heroes()
     (DATA_DIR / "heroes.json").write_text(json.dumps(heroes, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -95,32 +97,32 @@ def update(cfg: Config, log=http._say) -> None:
     from .. import kb
     kb.update([h["id"] for h in heroes], log)
     fetch_icons(log)                       # 要知识库挑大招，放在它后面
-    # 玩家 2026-11-19 定：版本更新以后的胜率只用更新以后的数据（克制 / 配合、分位置、对线都按上线时间切）
-    patch = stats_mod.patch_start(log)
-    if patch:
-        log(f"当前版本 {patch[0]}，{time.strftime('%Y-%m-%d %H:%M', time.localtime(patch[1]))} 上线")
     if cfg.stratz_token:
         log("拉取英雄分位置数据（STRATZ）…")
-        pos = stats_mod.fetch_positions(cfg, patch, log)
-        if pos["heroes"]:
-            stats_mod.positions_path(cfg).write_text(json.dumps(pos), encoding="utf-8")
-            log(f"  {len(pos['heroes'])} 个英雄")
-        else:   # 2026-10-26 STRATZ 偶尔返回空表，覆盖掉以后推荐退回按定位标签筛位置（赏金猎人进中单），所以保留旧的
-            log("  STRATZ 返回了空数据，保留原来的分位置数据")
+        try:
+            pos = stats_mod.fetch_positions(cfg, patch, log)
+        except http.NETWORK_ERRORS as e:
+            log(f"  没拉到（{e}），只复用同版本的分位置胜率")
+        else:
+            if pos["heroes"]:
+                stats_mod.positions_path(cfg).write_text(json.dumps(pos), encoding="utf-8")
+                log(f"  {len(pos['heroes'])} 个英雄")
+            else:
+                log("  STRATZ 返回了空数据，只复用同版本的分位置胜率")
         log("拉取对线胜负（STRATZ，选人卡片上的「对线」）…")
         try:
-            lanes = stats_mod.fetch_lanes(cfg, [h["id"] for h in heroes], log, patch)
+            lanes = stats_mod.fetch_lanes(cfg, [h["id"] for h in heroes], log, patch=patch)
         except http.NETWORK_ERRORS as e:          # 对线只是附加显示，没拉到不影响推荐
-            log(f"  没拉到（{e}），{'沿用上次的' if stats_mod.lanes_path(cfg).exists() else '选人卡片先不显示对线'}")
+            log(f"  没拉到（{e}），只复用同版本的对线数据")
         else:
             if lanes is None:                     # 版本是这周中间上的，STRATZ 对线只能按周取，没有全是新版本的那一周
                 log(f"  {patch[0]} 是这周中间上的，对线数据要等下周四（UTC）才有全是新版本的，选人卡片先不显示对线")
                 stats_mod.lanes_path(cfg).unlink(missing_ok=True)   # 旧版本的不留着凑
-            elif any(lanes["positions"].values()):
+            elif any(row for rows in lanes["positions"].values() for row in rows.values()):
                 stats_mod.lanes_path(cfg).write_text(json.dumps(lanes), encoding="utf-8")
             else:
-                log("  STRATZ 返回了空数据，保留原来的对线数据")
-    elif not stats_mod.positions_path(cfg).exists():      # 打包版自带 STRATZ 的分位置数据，有就不用凑
+                log("  STRATZ 返回了空数据，只复用同版本的对线数据")
+    elif stats_mod.positions_source(cfg) != "stratz":      # 打包版自带同版本的数据就不用凑
         log("没填 STRATZ token：用 OpenDota 的分路数据凑分位置数据（约 2 分钟）…")
         try:
             pos = fetch_positions_opendota(assets.load_heroes(), log)
@@ -129,8 +131,18 @@ def update(cfg: Config, log=http._say) -> None:
         else:
             stats_mod.OPENDOTA_POSITIONS.write_text(json.dumps(pos), encoding="utf-8")
             log(f"  {len(pos['heroes'])} 个英雄")
-    player.update_player(cfg, log)
+    try:
+        player.update_player(cfg, log, patch=patch)
+    except http.NETWORK_ERRORS as e:
+        log(f"  个人数据没拉到（{e}），只复用同版本的个人胜率")
     log(f"拉取最近 {cfg.days} 天天梯对局的克制 / 配合数据 …")
-    stats = stats_mod.fetch_stats(cfg, log, patch)
-    stats_mod.stats_path(cfg).write_text(json.dumps(stats), encoding="utf-8")
+    stats = stats_mod.fetch_stats(cfg, log, patch=patch)
+    if not stats["matches"] or not stats["syn"]:
+        raise http.APIError(f"{patch[0]} 暂无可用天梯样本")
+    if stats_mod.require_patch(log) != patch:
+        raise http.APIError("拉取期间补丁信息发生变化，请重新更新数据")
+    path = stats_mod.stats_path(cfg)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(stats), encoding="utf-8")
+    tmp.replace(path)
     log(f"完成：{stats['matches']} 局 → {stats_mod.stats_path(cfg).name}")

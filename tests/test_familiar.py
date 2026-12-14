@@ -91,7 +91,7 @@ class AdviseTest(unittest.TestCase):
         advice = a.advise(adv.Draft(enemies=[PL]), 3)
         self.assertNotIn(TIDE, [s.hero for s in advice.picks])
         tide = next(s for s in advice.targeted if s.hero == TIDE)
-        self.assertEqual(tide.reason_parts()[0], ("unfamiliar", "不熟：生涯 5 局 20%"))
+        self.assertEqual(tide.reason_parts()[0], ("unfamiliar", "不熟：生涯 5 局"))
         self.assertTrue(all(s.unfamiliar is None for s in advice.picks))
         v = adv.render_view(advice, None)
         self.assertEqual([(g["title"], g["note"]) for g in v["groups"]],

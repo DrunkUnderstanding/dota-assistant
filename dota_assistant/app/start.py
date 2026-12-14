@@ -4,7 +4,7 @@
   1. 没有 config.toml → 从 config.example.toml 生成；好友代码、token、AI 来源在控制面板「设置」里填（第一次会自动弹出）
   2. 没装 Electron 界面 → 有 Node.js 就自动 npm install；没有就提示去装（打包版自带，不用装）
   3. 找到 Dota 安装目录 → 自动写 GSI 配置（第一次会提醒加启动项 -gamestateintegration）
-  4. 数据过期 → 自动更新（全量 3 天一次；出了新大版本马上更新，上线头 days 天一天一次；个人数据半天一次）；
+  4. 数据过期 → 自动更新（全量 3 天一次；含字母补丁，换版马上更新，上线头 days 天一天一次；个人数据半天一次）；
      知识库每次启动看一眼，字母小版本（7.42a）也马上换
   5. 启动助手
 """
@@ -108,7 +108,7 @@ def _age_hours(p: Path) -> float:
     return (time.time() - p.stat().st_mtime) / 3600 if p.exists() else float("inf")
 
 
-def full_update_reason(cfg: config.Config, patch_start=stats_mod.patch_start) -> str | None:
+def full_update_reason(cfg: config.Config, patch_start=stats_mod.require_patch) -> str | None:
     """要不要全量更新、为什么（None = 不用）。玩家 2026-11-19 定推荐只用当前版本的数据：
     除了 3 天一次，克制数据是新版本上线前拉的就马上更新；上线不满 days 天（只统计了上线以后的局，局数涨得快）一天一更"""
     stats = stats_mod.stats_path(cfg)
@@ -120,11 +120,11 @@ def full_update_reason(cfg: config.Config, patch_start=stats_mod.patch_start) ->
         s = json.loads(stats.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return "克制数据文件读不了，重新下载"
+    patch = patch_start(log=lambda m: log.info(m.strip()))
+    if patch and not stats_mod.matches_patch(s, patch):
+        return f"{patch[0]} 上线了，换成新版本的数据"
     if s.get("since") and _age_hours(stats) > PATCH_EARLY_UPDATE_HOURS:
         return f"{s.get('patch')} 刚上线，数据一天一更"
-    patch = patch_start(log=lambda m: log.info(m.strip()))   # 联网问一下当前版本，拉不到就不按版本判断
-    if patch and s.get("fetched_at", stats.stat().st_mtime) < patch[1]:
-        return f"{patch[0]} 上线了，换成新版本的数据"
     return None
 
 
@@ -140,8 +140,7 @@ def new_hero_reason() -> str | None:
 
 
 def ensure_kb(current_patch=None) -> bool:
-    """知识库跟上 Valve 当前版本，**含字母小版本**：玩家 2026-11-25 定 7.42a 这种小版本不切胜率数据（full_update_reason
-    不会因为它全量更新），但技能 / 物品数值变了，知识库（机制说明、AI 打法资料、大招冷却）得马上换。
+    """知识库跟上 Valve 当前版本，含字母小版本。
     每台电脑启动时各自查一次（打包版自带的、游戏电脑上的都靠这个跟上），一个请求；返回是否更新了"""
     from .. import kb
     cur = (current_patch or kb.current_patch)()
@@ -157,7 +156,6 @@ def ensure_kb(current_patch=None) -> bool:
 
 
 def ensure_data(cfg: config.Config) -> None:
-    stats = stats_mod.stats_path(cfg)
     try:
         reason = full_update_reason(cfg) or new_hero_reason()
         if reason:
@@ -176,11 +174,13 @@ def ensure_data(cfg: config.Config) -> None:
             assets.fetch_item_icons()
         if not assets.ICONS_DONE.exists():         # 顶栏图标 2026-10-27 起预下：老数据第一次启动补一遍
             update.fetch_icons()
-    except Exception as e:                       # 没网时用旧数据照样能开
-        if not stats.exists():
-            raise
+    except Exception as e:
         log.info("数据更新失败的详细信息", exc_info=True)
-        print(f"数据更新失败（{e}），先用旧数据。")
+        try:
+            stats_mod.load_stats(cfg)
+        except (OSError, ValueError):
+            raise RuntimeError(f"更新失败（{e}），没有可用的当前版本胜率，请稍后重新更新。") from e
+        print(f"数据更新失败（{e}），先用上次确认的同版本数据。")
 
 
 def no_key_note(cfg: config.Config) -> str:

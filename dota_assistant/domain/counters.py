@@ -174,8 +174,8 @@ class Service:
         self._pairs: list[dict] | None = None
 
     def _file_stamp(self):
-        """统计文件和知识库文件的修改时间：变了就重读"""
-        out = []
+        """补丁、统计文件和知识库文件任一变化都重读，换版下载期间不返回旧榜。"""
+        out = [stats_mod.known_patch()]
         for p in (stats_mod.stats_path(self.cfg), kb.KB_DIR / "kb.json"):
             out.append(p.stat().st_mtime_ns if p.exists() else 0)
         return tuple(out)

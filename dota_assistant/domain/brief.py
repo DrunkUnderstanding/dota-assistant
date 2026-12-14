@@ -69,35 +69,46 @@ def _cached(name: str, fetch):
     return out
 
 
+def _current_week() -> int | None:
+    patch = stats_mod.known_patch()
+    return (stats_mod.stratz_week(patch) or None) if patch else None
+
+
 def fetch_curves(cfg: Config) -> dict[str, dict[str, list[int]]]:
     """{英雄 id: {"n": [...], "w": [...]}}：第 t 个数 = 打到第 t 分钟还没结束的局数 / 其中赢的局数（t = 0~60）。
     不分位置（对面的位置是猜的，统一口径）。"""
+    week = _current_week()
+    if not week:
+        return {}
     br = http._stratz_brackets(cfg)
 
     def fetch():
-        q = """query($b: [RankBracketBasicEnum], $lo: Int, $hi: Int) { heroStats {
-                 stats(bracketBasicIds: $b, groupByTime: true, minTime: $lo, maxTime: $hi) { heroId time matchCount winCount } } }"""
+        q = """query($b: [RankBracketBasicEnum], $lo: Int, $hi: Int, $w: Long) { heroStats {
+                 stats(bracketBasicIds: $b, groupByTime: true, minTime: $lo, maxTime: $hi, week: $w) { heroId time matchCount winCount } } }"""
         out: dict[str, dict[str, list[int]]] = {}
         for lo, hi in ((0, 30), (31, 60)):          # 一次拉全部英雄 × 61 分钟太大，分两段
-            for r in http._stratz(cfg, q, b=br, lo=lo, hi=hi)["heroStats"]["stats"]:
+            for r in http._stratz(cfg, q, b=br, lo=lo, hi=hi, w=week)["heroStats"]["stats"]:
                 c = out.setdefault(str(r["heroId"]), {"n": [0] * 61, "w": [0] * 61})
                 if 0 <= r["time"] <= 60:
                     c["n"][r["time"]], c["w"][r["time"]] = r["matchCount"], r["winCount"]
         return out
-    return _cached(f"curves_{'-'.join(br)}.json", fetch)
+    return _cached(f"curves_{'-'.join(br)}_{week}.json", fetch)
 
 
 def fetch_hero(cfg: Config, hero_id: int, pos: int) -> dict:
     """你这个英雄这个位置：对线（按对面英雄）+ 起手装"""
+    week = _current_week()
+    if not week:
+        return {}
     br = http._stratz_brackets(cfg)
 
     def fetch():
-        q = """query($h: Short!, $hs: [Short], $p: [MatchPlayerPositionType], $b: [RankBracketBasicEnum]) { heroStats {
-                 laneOutcome(heroId: $h, isWith: false, positionIds: $p, bracketBasicIds: $b) {
+        q = """query($h: Short!, $hs: [Short], $p: [MatchPlayerPositionType], $b: [RankBracketBasicEnum], $w: Long) { heroStats {
+                 laneOutcome(heroId: $h, isWith: false, positionIds: $p, bracketBasicIds: $b, week: $w) {
                    heroId2 winCount drawCount lossCount }
-                 itemStartingPurchase(heroId: $h, positionIds: $p, bracketBasicIds: $b) { itemId instance matchCount }
-                 total: stats(heroIds: $hs, positionIds: $p, bracketBasicIds: $b, maxTime: 0) { matchCount } } }"""
-        d = http._stratz(cfg, q, h=hero_id, hs=[hero_id], p=[f"POSITION_{pos}"], b=br)["heroStats"]
+                 itemStartingPurchase(heroId: $h, positionIds: $p, bracketBasicIds: $b, week: $w) { itemId instance matchCount }
+                 total: stats(heroIds: $hs, positionIds: $p, bracketBasicIds: $b, maxTime: 0, week: $w) { matchCount } } }"""
+        d = http._stratz(cfg, q, h=hero_id, hs=[hero_id], p=[f"POSITION_{pos}"], b=br, w=week)["heroStats"]
         # total 要写 maxTime: 0：不写时 STRATZ 给的是「打到 35 分钟的局数」，起手装比例会被算大（2026-10-26 实测）
         start: dict[str, int] = {}
         for r in d["itemStartingPurchase"]:          # 同一件的第几份（instance）分开算；送的 / 买的合起来
@@ -105,7 +116,7 @@ def fetch_hero(cfg: Config, hero_id: int, pos: int) -> dict:
             start[k] = start.get(k, 0) + r["matchCount"]
         return {"lane": {str(r["heroId2"]): [r["winCount"], r["drawCount"], r["lossCount"]] for r in d["laneOutcome"]},
                 "start": start, "matches": (d["total"] or [{}])[0].get("matchCount", 0)}
-    return _cached(f"h{hero_id}_p{pos}_{'-'.join(br)}_v2.json", fetch)      # v2：总局数口径改了
+    return _cached(f"h{hero_id}_p{pos}_{'-'.join(br)}_{week}.json", fetch)
 
 
 # ---------- 计算 ----------

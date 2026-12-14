@@ -201,8 +201,8 @@ class Suggestion:
         meta 版本强势 / me 个人 / pool 英雄池。「不熟」放最前面：胜率是会玩的人打出来的，不熟的人拿去不一定有这么多"""
         parts = []
         if self.unfamiliar is not None:
-            g, w = self.unfamiliar
-            parts.append(("unfamiliar", f"不熟：生涯 {g} 局 {w / g:.0%}" if g else "不熟：没玩过"))
+            g, _ = self.unfamiliar
+            parts.append(("unfamiliar", f"不熟：生涯 {g} 局" if g else "不熟：没玩过"))
         hard = self.hard_over[:2]
         if hard:
             parts.append(("hard", "强克 " + "、".join(f"{h.name_cn}({pct(v):+.1f}%)" for h, v in hard)))
@@ -245,7 +245,8 @@ class Engine:
         self.db = db
         self.positions = positions
         self.matches = stats["matches"]
-        self.patch = stats.get("patch") if stats.get("since") else None   # 有值 = 新版本上线不到 days 天，只统计了上线以后的局
+        self.patch = stats.get("patch")
+        self.since_patch = bool(stats.get("since"))
         self._vs = {(a, b): (g, w) for a, b, g, w in stats["vs"]}
         self._syn = {(a, b): (g, w) for a, b, g, w in stats["syn"]}
 

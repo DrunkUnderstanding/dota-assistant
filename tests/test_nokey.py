@@ -125,7 +125,9 @@ class OpenDotaPositionsTest(unittest.TestCase):
             with mock.patch.object(stats, "DATA_DIR", d), mock.patch.object(stats, "OPENDOTA_POSITIONS", od):
                 self.assertEqual(stats.positions_source(cfg), "opendota")
                 self.assertEqual(stats.load_positions(cfg), {1: {1: (10, 5)}})
-                (d / "positions_r7-8.json").write_text('{"heroes": {"1": {"2": [7, 4]}}}', encoding="utf-8")
+                (d / "current_patch.json").write_text('{"patch": "7.42a", "start": 5}', encoding="utf-8")
+                (d / "positions_r7-8.json").write_text(
+                    '{"patch": "7.42a", "week": 10, "heroes": {"1": {"2": [7, 4]}}}', encoding="utf-8")
                 self.assertEqual(stats.positions_source(cfg), "stratz")
                 self.assertEqual(stats.load_positions(cfg), {1: {2: (7, 4)}})
 

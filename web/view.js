@@ -215,7 +215,7 @@ const teamUnfolded = new Set();
 // 胜率怎么来的、熟不熟都直接写出来，不靠悬停（玩家 2026-10-30：「不能用悬停的方式，应该是直接显示」）。
 // 收起时只露第一推荐：头像 + 胜率 + 简短算法（自身＋克制＋配合）；展开后一个英雄一行：名字 + 胜率 + 完整算法（自身拆成整体 · 位置 · 冷门打折）。
 // 不熟的（生涯局数不到门槛，advisor.team_pick 的 unfamiliar = [局数, 胜场]）头像变暗、写「不熟 15 局」
-const unfamiliarText = (u) => (u[0] ? `不熟 ${u[0]} 局 ${Math.round((u[1] / u[0]) * 100)}%` : '不熟 没玩过');
+const unfamiliarText = (u) => (u[0] ? `不熟 ${u[0]} 局` : '不熟 没玩过');
 function teamPick(p, full) {
   const u = p.unfamiliar;
   const name = full ? `<span class="team-pick-name">${esc(p.name)}</span>` : '';
