@@ -1,6 +1,8 @@
 /* 英雄克制（独立页）：顶栏、卡片、分段按钮、开关沿用 panel.css */
 .ct-tools { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 18px; flex-wrap: wrap; }
 .ct-tools .switch { font-size: 12.5px; }
+.ct-tools [hidden] { display: none; }
+#page { height: 26px; padding: 0 6px; font-size: 12px; }
 
 .ct-main {
   flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px 14px;
@@ -100,6 +102,7 @@
 .ct-table th { position: sticky; top: 0; padding: 12px 5px; color: var(--text-dim); font-size: 12px; background: var(--surface); }
 .ct-table th:first-child { text-align: left; }
 .ct-table td { border-top: 1px solid var(--line); padding: 9px 5px; }
+.ct-table .ct-rare { color: var(--risk); }
 .ct-table tr:hover { background: var(--surface-2); }
 .ct-duo, .ct-pick { display: flex; align-items: center; gap: 7px; }
 .ct-duo { color: var(--text-dim); }

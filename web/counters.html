@@ -17,10 +17,16 @@
     <div class="field">
       <span class="field-label" id="min-label" title="局数下限：局数越多，胜率误差通常越小">对位局数</span>
       <div class="seg" id="seg-min"></div>
+      <div class="seg" id="seg-pair-min" hidden></div>
     </div>
     <div class="field">
       <span class="field-label">显示</span>
       <div class="seg" id="seg-top"></div>
+    </div>
+    <div class="field" id="pair-pages" hidden>
+      <button class="btn btn-small" id="prev">上一页</button>
+      <select id="page" class="ct-search" aria-label="组合榜页码"></select>
+      <button class="btn btn-small" id="next">下一页</button>
     </div>
     <label class="switch" title="只留下官方技能原文写得出理由的对位"><input type="checkbox" id="only-why"><i></i>只看有机制理由的</label>
   </div>
@@ -28,7 +34,7 @@
 
 <main class="ct-main">
   <aside class="card ct-side">
-    <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄（中文名 / 英文名），回车选第一个">
+    <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄（中英文名），回车选择">
     <div class="ct-grid" id="grid"></div>
   </aside>
   <section class="ct-results">

@@ -227,7 +227,8 @@ class Service:
                 eng, ids = self._eng, set(self._ids)
                 rows = []
                 for (a, b), (g, w) in eng._syn.items():  # sources.stats 按 a < b 聚合
-                    if g < MIN_PAIR or a not in ids or b not in ids:
+                    # 同队局数由搭配页筛选，保留冷门组合；克制页仍用 MIN_PAIR。
+                    if g <= 0 or a not in ids or b not in ids:
                         continue
                     expected = sigmoid(eng.base[a] + eng.base[b])
                     rows.append({"a": a, "b": b, "syn": round(pct(eng.synergy(a, b)), 2),

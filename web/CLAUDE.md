@@ -20,7 +20,7 @@
 | `img/jungle/` | 野区倒数的图标：`camp.png`（小地图小野野点，染成游戏里的黄色）、`creep_radiant.png` / `creep_dire.png`（近战小兵头像）；Liquipedia Commons 的游戏原图（dota2 gameasset），第 63 节 |
 | `panel.html` + `panel.js` + `panel.css` | 控制面板（普通窗口，关掉 = 退出助手）：10 个格子、位置 / 阵营 / 识别模式、叠加层设置、顶栏计时开关、设置窗口、右侧叠加层预览 |
 | `mates.html` + `mates.js` + `mates.css` | 队友战绩独立页（控制面板顶栏「队友战绩」`window.open` 开）：左边查过的人，右边简况 + 最近 20 局，点一局看整局；地址栏 `#p=好友代码[&m=比赛编号]` |
-| `counters.html` + `counters.js` + `counters.css` | 英雄克制与搭配共用窗口（第 95、97 节；控制面板顶栏两个按钮或点格子里已选英雄的头像打开）：左边头像网格 + 搜索，右边克制两栏（`#英雄id`，点机制理由看官方原句）或同队组合榜（`#pairs` / `#pairs/英雄id`，按搭配加成或胜率排序、搜搭档） |
+| `counters.html` + `counters.js` + `counters.css` | 英雄克制与搭配共用窗口（第 95、97、101 节；控制面板顶栏两个按钮或点格子里已选英雄的头像打开）：左边头像网格 + 搜索，右边克制两栏（`#英雄id`，点机制理由看官方原句）或同队组合榜（`#pairs` 每页 100 组，`#pairs/英雄id` 列全搭档，独立筛局数、按加成或胜率排序、搜搭档） |
 | `view.js` | 叠加层内容的渲染（`renderOverlay` / `applyOverlayStyle` / `bindOverlayClicks` / `portrait` / `esc`），叠加层窗口和控制面板预览共用；装备图标片段（`★` 针对这局、`·` 之后常见、`✚` 按死法补、`✕` 别买、`✓` 已有，和 `domain/itembuild.py` 同一套记号）；出装一排图标（`tileHTML`，有 `usual` 时下面多一行「平时 24」、`less` 灰掉 + 红字，第 80 节）、头像 + 技能图标、小标签、柱子、进度条；`short` 行整句放 `title` 悬停（第 78 节） |
 | `api.js` | 和 Python 通信：`connect`（SSE `/api/events`，自动重连）、`act(type, payload)`（POST `/api/action`）、`getJSON` |
 | `base.css` | 配色等公共样式 |

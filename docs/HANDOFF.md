@@ -63,7 +63,7 @@
 | 不填 key 也能用 | ✅ | — | [app](../dota_assistant/app/NOTES.md) |
 | 更新助手 + 查到新版本自己弹窗 | 🟡 | 更新真实发布走通过；自己弹窗下次发 Release 时看 | [app](../dota_assistant/app/NOTES.md) |
 | 队友战绩（独立页） | 🟡 | 没公开比赛数据的人显示成什么样没看过 | [domain](../dota_assistant/domain/NOTES.md) |
-| 英雄克制与搭配（独立页：查克制理由、全英雄组合榜、指定搭档） | ✅ | 控制面板顶栏打开；12-14 加同队胜率、基准和搭配加成（第 95、97 节），打包版没试 | [domain](../dota_assistant/domain/NOTES.md) |
+| 英雄克制与搭配（独立页：查克制理由、全英雄组合榜、指定搭档） | ✅ | 控制面板顶栏打开；组合榜可翻页、同队局数可选不限（第 95、97、101 节），打包版没试 | [domain](../dota_assistant/domain/NOTES.md) |
 | 对线优劣回测 + 实战记录 | 🟡 | GSI 的 kills / assists / level 没在真实推送见过 | [research](../dota_assistant/research/NOTES.md) |
 | 工程化重构（分层子包 + 门禁） | 🟡 已合并 main | 玩家用重构后的版本打一局天梯 | [docs/refactor](refactor/NOTES.md) |
 
@@ -251,3 +251,4 @@
 | 98 | 贝格至友：版本号没变也要补英雄，修正升级专属数值 | [kb/NOTES](../dota_assistant/kb/NOTES.md) |
 | 99 | 免安装版随包附带详细使用说明，核对推荐算法和局内卡片默认设置 | [packaging/NOTES](../packaging/NOTES.md) |
 | 100 | 7.42a 单独统计：字母补丁切胜率，按时间校正样本范围，拒用其他补丁缓存 | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
+| 101 | 英雄搭配扩容：全榜分页、单英雄列全搭档、同队局数可选不限 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |

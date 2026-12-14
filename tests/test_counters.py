@@ -70,7 +70,7 @@ class ServiceTest(unittest.TestCase):
 
     def test_pairs_use_teammate_baseline_and_engine_shrinkage(self):
         # 1 自身胜率高于 50%，3 五五开。一起赢一半反而是负配合。
-        stats = dict(STATS, syn=[[1, 2, 6000, 3600], [1, 3, 500, 250], [2, 3, 499, 420], [1, 4, 900, 600]])
+        stats = dict(STATS, syn=[[1, 2, 6000, 3600], [1, 3, 500, 250], [2, 3, 0, 0], [1, 4, 900, 600]])
         rows = service(stats, base=None).pairs()["pairs"]
         self.assertEqual([(r["a"], r["b"]) for r in rows], [(1, 2), (1, 3)])
         good, bad = rows
@@ -80,6 +80,13 @@ class ServiceTest(unittest.TestCase):
         self.assertGreater(bad["expected"], 50)
         self.assertLess(bad["syn"], 0)
         self.assertLess(abs(bad["z"]), 2)
+
+    def test_rare_pairs_available_without_lowering_counter_minimum(self):
+        stats = make_stats({(1, 2): (100, 60), (1, 3): (60000, 30000), (2, 3): (60000, 30000)})
+        stats["syn"] = [[1, 2, 100, 60], [1, 3, 7, 6]]
+        svc = service(stats)
+        self.assertEqual([(r["games"], r["wr"]) for r in svc.pairs()["pairs"]], [(100, 60), (7, 85.7)])
+        self.assertEqual([r["id"] for r in svc.hero(1)["rows"]], [3])
 
     def test_pairs_reload_after_update(self):
         stats = dict(STATS, syn=[])
