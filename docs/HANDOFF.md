@@ -246,5 +246,6 @@
 | 93 | 克制数据重跑前后的对比：对位结构基本没变，变的是英雄自身强度；7.42a 后幻影刺客 / 力丸回落（研究脚本） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 94 | 英雄克制查询网页：选英雄看克谁 / 被谁克，带对位胜率误差和官方原文机制理由（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 95 | 助手里的「英雄克制」页：控制面板按钮 / 点格子头像打开，数据现算、和选人推荐同一份 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
+| 96 | 精灵老鹿 7.42 的玩法分布与路线胜率：位置组合 + 前两件大件，原始胜率和扣掉经济领先的「同局势」 | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 97 | 英雄搭配：全英雄组合榜、指定搭档、同队胜率与搭配加成 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
 | 98 | 贝格至友：版本号没变也要补英雄，修正升级专属数值 | [kb/NOTES](../dota_assistant/kb/NOTES.md) |
