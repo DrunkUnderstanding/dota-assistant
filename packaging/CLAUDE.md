@@ -10,12 +10,12 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `build.py` | 打包：`prefetch()` 先把知识库跟上当前版本（`kb.update`，版本没变不重拉），再补全死数据（头像、装备常量 / 图标、顶栏图标，要联网）→ `pyinstaller()`（`--onedir --console`，`--collect-submodules dota_assistant`、`--hidden-import anthropic`）→ `electron()`（复制 Electron 本体到 `ui/`，只留 zh-CN / en-US 语言包，`main.js` `preload.js` `package.json` 放进 `ui/resources/app/`）→ `resources()`（`web/` `knowledge/` `data/`、`config.example.toml` `README.md` `calibration.json`，写 `VERSION.txt`）→ `check_secrets()` → `make_zip()` |
+| `build.py` | 打包：`prefetch()` 先把知识库跟上当前版本（`kb.update`，版本没变不重拉），再补全死数据（头像、装备常量 / 图标、顶栏图标，要联网）→ `pyinstaller()`（`--onedir --console`，`--collect-submodules dota_assistant`、`--hidden-import anthropic`）→ `electron()`（复制 Electron 本体到 `ui/`，只留 zh-CN / en-US 语言包，`main.js` `preload.js` `package.json` 放进 `ui/resources/app/`）→ `resources()`（`web/` `knowledge/` `data/`、`config.example.toml` `README.md` `calibration.json`、`docs/USAGE.md`，写 `VERSION.txt`）→ `check_secrets()` → `make_zip()` |
 | `launcher.py` | 打包版 exe 入口：不带参数 = `start`（一键启动），带参数和 `python -m dota_assistant` 一样（调 `dota_assistant.cli.main`）；双击出错时等回车再关窗口 |
 
 ## 产物
 
-- `build/Dota选人助手/`：`Dota选人助手.exe` + `_internal/`（PyInstaller）、`ui/`（Electron）、`web/` `knowledge/` `data/`、`config.example.toml`（第一次启动复制成 `config.toml`）。
+- `build/Dota选人助手/`：`Dota选人助手.exe` + `_internal/`（PyInstaller）、`ui/`（Electron）、`web/` `knowledge/` `data/`、`config.example.toml`（第一次启动复制成 `config.toml`）、`README.md` 和 `docs/USAGE.md`（保留相对链接）。
 - `build/Dota选人助手-<版本>.zip`；版本号 = 日期 + git 短哈希（有未提交改动会带「-改动未提交」）。`build/` 不进 git。
 
 ## 依赖

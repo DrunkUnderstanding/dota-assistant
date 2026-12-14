@@ -59,7 +59,7 @@
 |---|---|---|---|
 | 知识库（7.42a：128 英雄、261 件物品） | ✅ | 启动时核对版本和英雄 ID，同版本也能补新英雄；已补贝格至友（第 87、98 节） | [kb](../dota_assistant/kb/NOTES.md) |
 | 设置窗口 + AI 来源可选 | 🟡 | Anthropic API / OpenAI 兼容接口没真实调过 | [ai](../dota_assistant/ai/NOTES.md) |
-| 免安装打包 | 🟡 | 没在没装 Python / Node 的干净电脑上试过 | [packaging](../packaging/NOTES.md) |
+| 免安装打包 | 🟡 | 已验证随包附带 [详细使用说明](USAGE.md)（第 99 节）；待在没装 Python / Node 的干净电脑上试跑 | [packaging](../packaging/NOTES.md) |
 | 不填 key 也能用 | ✅ | — | [app](../dota_assistant/app/NOTES.md) |
 | 更新助手 + 查到新版本自己弹窗 | 🟡 | 更新真实发布走通过；自己弹窗下次发 Release 时看 | [app](../dota_assistant/app/NOTES.md) |
 | 队友战绩（独立页） | 🟡 | 没公开比赛数据的人显示成什么样没看过 | [domain](../dota_assistant/domain/NOTES.md) |
@@ -249,3 +249,4 @@
 | 96 | 精灵老鹿 7.42 的玩法分布与路线胜率：位置组合 + 前两件大件，原始胜率和扣掉经济领先的「同局势」 | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 97 | 英雄搭配：全英雄组合榜、指定搭档、同队胜率与搭配加成 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
 | 98 | 贝格至友：版本号没变也要补英雄，修正升级专属数值 | [kb/NOTES](../dota_assistant/kb/NOTES.md) |
+| 99 | 免安装版随包附带详细使用说明，核对推荐算法和局内卡片默认设置 | [packaging/NOTES](../packaging/NOTES.md) |

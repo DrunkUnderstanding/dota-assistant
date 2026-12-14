@@ -8,6 +8,7 @@
   Dota选人助手.exe + _internal/   PyInstaller 打的 Python 部分（不用装 Python）
   ui/                            Electron 本体 + resources/app（main.js、preload.js），不用装 Node.js
   web/ knowledge/ data/          页面、知识库规则、数据缓存（英雄表、头像、克制统计、知识库）
+  README.md、docs/USAGE.md       快速开始、详细使用说明
   config.example.toml            第一次启动复制成 config.toml；账号和 AI 在控制面板「设置」里填
 
 不打进去的：config.toml（个人 token / key）、logs/、shots/、data 里的个人数据（player.json、overlay.json、lane_log.jsonl、队友战绩的 mates.json / matches/ / benchmarks/）
@@ -113,6 +114,9 @@ def resources(ver: str) -> None:
     for f in ("config.example.toml", "README.md", "calibration.json"):
         if (ROOT / f).exists():
             shutil.copy2(ROOT / f, OUT / f)
+    # README 里指向 docs/USAGE.md（详细说明），包内要保持同一相对路径
+    (OUT / "docs").mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "docs" / "USAGE.md", OUT / "docs" / "USAGE.md")
     (OUT / "VERSION.txt").write_text(ver, encoding="utf-8")
 
 

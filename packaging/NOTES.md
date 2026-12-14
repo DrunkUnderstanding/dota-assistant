@@ -64,3 +64,9 @@
 **改法**：`DATA_SKIP` 加 `research` `tmp_es` `mockups` `ai_backtest.jsonl` `patch_watch`。这几样产品代码都不读（`grep` 过 `dota_assistant/`，只有 `research/` 包里的脚本自己读写 `data/research`，研究在开发机上跑）；`data/research/item-vs/item_vs.json` 也不是运行时那份（运行时读 `knowledge/item_vs.json`）。
 
 **验证**：重打一次，`data/` 从 1263 MB 降到约 45 MB。
+
+## 99. 免安装版随包附带详细使用说明（2026-12-14，`build.resources`）
+
+`README.md` 留快速开始，详细步骤移到 `docs/USAGE.md`。打包只复制这份说明到同一相对路径，避免把研究目录一起装进 zip。同步核对了四组推荐、配合权重、局内卡片和出装竖条的默认设置。
+
+**验证**：在临时目录运行 `resources()` 和 `make_zip()`，检查 zip 中两份文档与源码逐字节一致、相互引用路径正确，`docs/` 下只有 `USAGE.md`，没有 `data/research/` 和个人配置。实跑 `suggest` 核对分组与配合计算。未重建 exe，干净电脑试跑仍待验证。
