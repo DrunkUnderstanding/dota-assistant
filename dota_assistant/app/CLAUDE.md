@@ -31,7 +31,7 @@
 | `/api/state` `/api/heroes` `/api/config` | GET 当前快照 / 英雄表（帮认菜单用）/ 叠加层配置（`overlay_config`） |
 | `/api/action` | POST：交给 `Live.action`（在工作线程里执行） |
 | `/api/mates`、`/api/match/<比赛编号>?p=<好友代码>` | 队友战绩页，直接调 `domain.mates.Service`，不走 `Live` |
-| `/api/counters`、`/api/counters/<英雄 id>` | 英雄克制页（`counters.html`），直接调 `domain.counters.Service`，不走 `Live`；没 `update` 过 / 英雄不认识回 404 + 一句话 |
+| `/api/counters`、`/api/counters/<英雄 id>`、`/api/counters/pairs` | 英雄列表、克制对位、同队组合榜（`counters.html`），直接调 `domain.counters.Service`，不走 `Live`；没 `update` 过 / 英雄不认识回 404 + 一句话 |
 
 ## 依赖与分层
 

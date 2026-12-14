@@ -1,4 +1,4 @@
-"""英雄克制查询：一个英雄克谁、被谁克（统计）和机制上为什么（官方原文）。控制面板「英雄克制」页（web/counters.html）用。
+"""英雄克制与搭配查询：对手看克制和机制原文，队友看同队胜率与配合加成（web/counters.html）。
 
 统计口径就是选人推荐那一套（`Engine.advantage`）：对位胜率向「按双方自身强度推算的期望」收缩（K_VS），再减去期望，
 logit × 25 换成近似百分点；数据也是同一份（`sources.stats.load_stats`，只算当前版本上线以后的局）。
@@ -6,6 +6,7 @@ logit × 25 换成近似百分点；数据也是同一份（`sources.stats.load_
 
     Service(cfg).index()      英雄列表 + 数据说明
     Service(cfg).hero(id)     这个英雄的全部对位
+    Service(cfg).pairs()      全部可比较的同队组合，每对只列一次
 """
 from __future__ import annotations
 
@@ -139,11 +140,16 @@ def pair_row(eng: Engine, h: int, e: int) -> dict | None:
     g, w = eng._vs.get((h, e), (0, 0))
     if g < MIN_PAIR:
         return None
+    return {"id": e, "adv": round(pct(eng.advantage(h, e)), 2),
+            **_rates(g, w, sigmoid(eng.base[h] - eng.base[e]))}
+
+
+def _rates(g: int, w: int, expected: float) -> dict:
+    """实战胜率、近似 95% 误差、偏离期望几个标准误。"""
     p = w / g
     se = math.sqrt(p * (1 - p) / g)
-    z = (p - sigmoid(eng.base[h] - eng.base[e])) / se if se else 0.0
-    return {"id": e, "adv": round(pct(eng.advantage(h, e)), 2), "wr": round(p * 100, 1), "games": g,
-            "ci": round(1.96 * se * 100, 1), "z": round(z, 1)}
+    z = (p - expected) / se if se else 0.0
+    return {"wr": round(p * 100, 1), "games": g, "ci": round(1.96 * se * 100, 1), "z": round(z, 1)}
 
 
 class Service:
@@ -165,6 +171,7 @@ class Service:
         self._tags: dict[int, dict] = {}
         self._ids: list[int] = []
         self._heroes: dict[int, dict] = {}       # 英雄 id → hero() 的结果
+        self._pairs: list[dict] | None = None
 
     def _file_stamp(self):
         """统计文件和知识库文件的修改时间：变了就重读"""
@@ -184,6 +191,7 @@ class Service:
         self._kb = self._kb_fn()
         self._ids = [h.id for h in self._db if self._eng.games.get(h.id, 0) >= MIN_GAMES]
         self._tags, self._heroes = {}, {}
+        self._pairs = None
         self._stamp, self._loaded = stamp, True
 
     def _tags_of(self, hid: int) -> dict | None:
@@ -210,6 +218,22 @@ class Service:
                             "attr": self._db.by_id[i].attr, "wr": round(sigmoid(eng.base[i]) * 100, 1),
                             "games": eng.games[i]} for i in self._ids],
             }
+
+    def pairs(self) -> dict:
+        """同队组合的基准是两人自身强度相加；展示配合本身，不乘推荐打分的 W_SYN。"""
+        with self._lock:
+            self._load()
+            if self._pairs is None:
+                eng, ids = self._eng, set(self._ids)
+                rows = []
+                for (a, b), (g, w) in eng._syn.items():  # sources.stats 按 a < b 聚合
+                    if g < MIN_PAIR or a not in ids or b not in ids:
+                        continue
+                    expected = sigmoid(eng.base[a] + eng.base[b])
+                    rows.append({"a": a, "b": b, "syn": round(pct(eng.synergy(a, b)), 2),
+                                 "expected": round(expected * 100, 1), **_rates(g, w, expected)})
+                self._pairs = rows
+            return {"pairs": self._pairs}
 
     def hero(self, hid: int) -> dict:
         """{id, rows: [{id 对手, adv, wr, games, ci, z, good: 我压他的机制理由, bad: 他压我的}]}；不认识的英雄 LookupError"""

@@ -65,7 +65,7 @@ function paintSlots(s) {
       art.innerHTML = slot.hero_id
         ? `<img src="${portrait(slot.hero_id)}" alt="">${score}`
         : `<span>${slot.valid ? '空位' : '名字不对'}</span>${score}`;
-      art.title = [slot.hero_id ? '点头像看它的克制关系' : '', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
+      art.title = [slot.hero_id ? '点头像看它的克制和搭配关系' : '', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
         .filter(Boolean).join('\n');
     });
   }
@@ -217,16 +217,19 @@ $('#btn-mates').addEventListener('click', () => {
   if (matesWin && !matesWin.closed) matesWin.focus();
   else matesWin = window.open('/mates.html', 'mates');
 });
-// 英雄克制也是独立页（counters.html#英雄id）：顶栏按钮直接开；点格子里已选英雄的头像开到那个英雄。已经开着就换英雄、切过去
+// 克制和搭配共用窗口。切页签保留选中的英雄，点格子头像直接看该英雄。
 let countersWin = null;
-function openCounters(heroId) {
-  const hash = heroId ? `#${heroId}` : '';
-  if (countersWin && !countersWin.closed) {
-    if (hash) countersWin.location.hash = hash;
+function openCounters(heroId, pairs = false) {
+  const opened = countersWin && !countersWin.closed;
+  const id = heroId || (opened && countersWin.location.hash.match(/\d+$/)?.[0]) || '';
+  const hash = pairs ? `#pairs${id ? `/${id}` : ''}` : id ? `#${id}` : '';
+  if (opened) {
+    countersWin.location.hash = hash;
     countersWin.focus();
   } else countersWin = window.open(`/counters.html${hash}`, 'counters');
 }
 $('#btn-counters').addEventListener('click', () => openCounters());
+$('#btn-pairs').addEventListener('click', () => openCounters(null, true));
 for (const art of $$('.slot-art')) {
   art.addEventListener('click', () => {
     const id = Number(art.dataset.hero);

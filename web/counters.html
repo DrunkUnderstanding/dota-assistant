@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dota 选人助手 · 英雄克制</title>
+<title>Dota 选人助手 · 英雄克制与搭配</title>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="counters.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>英雄克制</div>
+  <div class="brand"><span class="brand-mark"></span>
+    <div class="seg" id="mode"><button id="vs" class="on">英雄克制</button><button id="pairs">英雄搭配</button></div>
+  </div>
   <div class="ct-tools">
     <div class="field">
-      <span class="field-label" title="对位局数下限：局数越多越可信">对位局数</span>
+      <span class="field-label" id="min-label" title="局数下限：局数越多，胜率误差通常越小">对位局数</span>
       <div class="seg" id="seg-min"></div>
     </div>
     <div class="field">
@@ -29,7 +31,18 @@
     <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄（中文名 / 英文名），回车选第一个">
     <div class="ct-grid" id="grid"></div>
   </aside>
-  <section class="ct-view" id="view"></section>
+  <section class="ct-results">
+    <div id="pair-tools" hidden>
+      <div class="ct-pair-line">
+        <button id="pair-all" class="btn">全部组合</button>
+        <input class="ct-search" id="partner" type="search" autocomplete="off" spellcheck="false" placeholder="搜搭档（中文名 / 英文名）" aria-label="搜搭档">
+        <div class="seg" id="order">
+          <button data-sort="best" class="on">加成最高</button><button data-sort="worst">加成最低</button><button data-sort="wr">胜率最高</button>
+        </div>
+      </div>
+    </div>
+    <div class="ct-view" id="view"></div>
+  </section>
 </main>
 
 <footer class="footer" id="footer"></footer>

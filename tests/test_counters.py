@@ -68,6 +68,28 @@ class ServiceTest(unittest.TestCase):
         self.assertLess(back["adv"], -1)
         self.assertEqual(back["wr"], 40.0)
 
+    def test_pairs_use_teammate_baseline_and_engine_shrinkage(self):
+        # 1 自身胜率高于 50%，3 五五开。一起赢一半反而是负配合。
+        stats = dict(STATS, syn=[[1, 2, 6000, 3600], [1, 3, 500, 250], [2, 3, 499, 420], [1, 4, 900, 600]])
+        rows = service(stats, base=None).pairs()["pairs"]
+        self.assertEqual([(r["a"], r["b"]) for r in rows], [(1, 2), (1, 3)])
+        good, bad = rows
+        self.assertEqual((good["games"], good["wr"], good["expected"], good["ci"]), (6000, 60, 50, 1.2))
+        self.assertEqual(good["syn"], round(pct(Engine(DB, stats).synergy(2, 1)), 2))
+        self.assertGreater(good["syn"], 0)
+        self.assertGreater(bad["expected"], 50)
+        self.assertLess(bad["syn"], 0)
+        self.assertLess(abs(bad["z"]), 2)
+
+    def test_pairs_reload_after_update(self):
+        stats = dict(STATS, syn=[])
+        svc = service(stats)
+        svc._stamp_fn = lambda: stats["fetched_at"]
+        self.assertEqual(svc.pairs()["pairs"], [])
+        stats["syn"].append([1, 2, 1000, 520])
+        stats["fetched_at"] += 1
+        self.assertEqual(svc.pairs()["pairs"][0]["wr"], 52)
+
     def test_reasons_both_directions(self):
         row = next(r for r in service().hero(1)["rows"] if r["id"] == 2)
         self.assertEqual([x["t"] for x in row["good"]], ["射手天赋无视闪避，幻影刺客的飘忽不定闪避没用"])
@@ -124,7 +146,8 @@ class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         mates = types.SimpleNamespace(list=lambda: [])
-        cls.srv = WebServer(types.SimpleNamespace(cfg=None), mates_service=mates, counters_service=service()).start()
+        svc = service(dict(STATS, syn=[[1, 3, 1000, 550]]))
+        cls.srv = WebServer(types.SimpleNamespace(cfg=None), mates_service=mates, counters_service=svc).start()
 
     @classmethod
     def tearDownClass(cls):
@@ -140,6 +163,11 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(len(ix["heroes"]), 3)
         res = self.get("/api/counters/1")
         self.assertEqual((res["ok"], res["id"], len(res["rows"])), (True, 1, 2))
+
+    def test_pairs(self):
+        res = self.get("/api/counters/pairs")
+        self.assertTrue(res["ok"])
+        self.assertEqual([(r["a"], r["b"], r["wr"]) for r in res["pairs"]], [(1, 3, 55)])
 
     def test_unknown_hero_404(self):
         with self.assertRaises(urllib.error.HTTPError) as cm:

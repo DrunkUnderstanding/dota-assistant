@@ -11,7 +11,7 @@
         ├ /api/action                   POST：控制面板的操作
         ├ /api/mates                    GET 查过的队友 / POST 查一个人、删一个人（队友战绩页 mates.html）
         ├ /api/match/<比赛编号>?p=<好友代码>  GET 那一整局 10 个人的数据（p = 从谁的战绩点进来的，高亮他）
-        └ /api/counters、/api/counters/<英雄 id>  GET 英雄克制页（counters.html）：英雄列表 + 数据说明 / 一个英雄的全部对位
+        └ /api/counters、/api/counters/<英雄 id>、/api/counters/pairs  GET 英雄列表 + 数据说明 / 对位 / 同队搭配
     └ Electron（electron/main.js）：开三个窗口加载上面的页面
         ├ 叠加层：透明、置顶、鼠标穿透、不抢焦点（普通窗口，不注入游戏）；解锁后可以拖动，固定后恢复穿透
         ├ 买活 / 大招计时条：同样透明置顶，盖在游戏顶栏上，每个英雄头像下面一个买活小条、对面的再加一个大招小条（topbar.html）
@@ -111,6 +111,8 @@ class WebServer:
                         self._json(502, {"ok": False, "message": f"联网失败：{e}"})
                 elif path == "/api/counters":
                     self._counters(server.counters.index)
+                elif path == "/api/counters/pairs":
+                    self._counters(server.counters.pairs)
                 elif m := re.fullmatch(r"/api/counters/(\d+)", path):
                     self._counters(lambda: server.counters.hero(int(m[1])))
                 elif path.startswith("/portraits/"):

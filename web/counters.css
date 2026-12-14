@@ -30,7 +30,8 @@
 .ct-hb.on { border-color: rgba(216, 167, 78, 0.7); background: var(--gold-soft); color: var(--gold); }
 
 /* 右边 */
-.ct-view { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.ct-results, .ct-view { min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.ct-view { flex: 1; overflow: auto; }
 .ct-blank { margin: auto; color: var(--text-faint); text-align: center; line-height: 1.9; }
 .ct-blank.is-error { color: var(--bad); }
 .ct-head { flex: none; display: flex; align-items: center; gap: 14px; }
@@ -86,3 +87,33 @@
 .ct-help summary { cursor: pointer; color: var(--text); font-weight: 700; font-size: 13px; }
 .ct-help ul { margin: 8px 0 0; padding-left: 18px; }
 .ct-help b { color: var(--text); }
+
+/* 同队搭配：筛选固定在榜单上方，滚动时保留列名 */
+#mode button { font-size: 14px; font-weight: 700; }
+.ct-pair-line { display: flex; align-items: center; gap: 10px; }
+.ct-pair-line .ct-search { min-width: 0; flex: 1; max-width: 240px; }
+#order { margin-left: auto; }
+.ct-pair-help { padding: 9px 14px; }
+.ct-pair-help summary { color: var(--text-dim); font-weight: 400; }
+.ct-table { flex: none; padding: 0 12px; }
+.ct-table table { border-spacing: 0; width: 100%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.ct-table th { position: sticky; top: 0; padding: 12px 5px; color: var(--text-dim); font-size: 12px; background: var(--surface); }
+.ct-table th:first-child { text-align: left; }
+.ct-table td { border-top: 1px solid var(--line); padding: 9px 5px; }
+.ct-table tr:hover { background: var(--surface-2); }
+.ct-duo, .ct-pick { display: flex; align-items: center; gap: 7px; }
+.ct-duo { color: var(--text-dim); }
+.ct-pick { color: var(--text); font-weight: 600; }
+.ct-pick img { width: 54px; border-radius: 5px; }
+.ct-pick:hover { color: var(--gold); }
+.ct-effect { width: 84px; margin-left: auto; }
+.ct-effect .ct-meter { margin-top: 3px; }
+@media (max-width: 1160px) {
+  .ct-main { grid-template-columns: 255px minmax(0, 1fr); padding: 12px; gap: 12px; }
+  .ct-duo { gap: 4px; }
+  .ct-pick { flex-direction: column; font-size: 11.5px; gap: 3px; }
+  .ct-table .ct-noise { display: block; width: fit-content; margin: 2px 0 0 auto; }
+  .ct-table { padding: 0 6px; }
+  .ct-tools { gap: 10px; }
+  .seg button { padding-inline: 7px; }
+}

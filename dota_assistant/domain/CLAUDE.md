@@ -27,7 +27,7 @@
 | `buyback.py` | 买活计时：双方 10 人的买活冷却 `Tracker`（`mark` / `start` / `sync_self` / `reset`），`COOLDOWN = 480` |
 | `ultcd.py` | 对面大招冷却：按等级 + 勾的减冷却（天赋 / 神杖 / 魔晶 / 玲珑心）算 `cooldown`，`Tracker`（`mark` / `recool` / `reset`）；挑大招 / 各级冷却在 `kb/cd_ops.py` |
 | `lanelog.py` | 对线实战记录：`log_moment()` 在 3:00 / 6:00 / 10:00 把自己的 GSI 数据追加进 `data/lane_log.jsonl`（`LOG_MINUTES`），赛后 `lane-review` 对照 |
-| `counters.py` | 英雄克制查询（第 95 节）：一个英雄克谁 / 被谁克，对位优势直接用 `Engine.advantage`（和选人推荐同一个数）+ 原始胜率 / 局数 / 95% 区间；机制理由 `RULES` / `tags_of` / `why`（比 `explain.py` 多三组：随单位数放大 ↔ 多单位、降低治疗 ↔ 治疗、原文写明的斩杀穿保命），每条带双方官方原句；`Service`（`index` / `hero`）给 webui 的 `/api/counters` 用，统计 / 知识库文件变了自动重读；研究脚本 `docs/research/hero-counters/` 也引用这里的规则 |
+| `counters.py` | 英雄克制与搭配查询（第 95、97 节）：`Service.index` 英雄列表，`hero` 对位优势用 `Engine.advantage`，`pairs` 同队加成用 `Engine.synergy`，附实战胜率 / 局数 / 95% 区间；克制机制理由 `RULES` / `tags_of` / `why`（比 `explain.py` 多三组：随单位数放大 ↔ 多单位、降低治疗 ↔ 治疗、原文写明的斩杀穿保命），每条带双方官方原句；统计 / 知识库文件变了自动重读；研究脚本 `docs/research/hero-counters/` 也引用这里的规则 |
 | `mates.py` | 队友战绩：`parse_code`（好友代码 / Steam ID / 个人页链接）、`fetch` / `fetch_match`、表现分 `score`（同英雄分位）、可选 STRATZ 评分；`Service`（`list` / `query` / `remove` / `match`）给 webui 的 `/api/mates`、`/api/match` 用；查过的人存 `data/mates.json` |
 
 ## 模块内依赖（改一处会波及）
