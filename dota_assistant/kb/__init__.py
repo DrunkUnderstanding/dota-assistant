@@ -135,14 +135,19 @@ def current_patch() -> str:
     return max(patches, key=lambda p: p["patch_timestamp"])["patch_number"]
 
 
+def _fetch_hero(hid: int) -> dict:
+    heroes = _get(f"{FEED}/herodata?language=schinese&hero_id={hid}")["result"]["data"]["heroes"]
+    if not heroes or heroes[0].get("id") != hid or not heroes[0].get("abilities"):
+        raise ValueError(f"Valve 还没有英雄 {hid} 的完整技能资料")
+    return heroes[0]
+
+
 def fetch(hero_ids: list[int], log=_say, workers: int = 8) -> dict:
     """整版知识库：英雄 + 物品。约 550 个请求，并发 8，一两分钟。"""
     patch = current_patch()
     log(f"  当前版本 {patch}，拉英雄 {len(hero_ids)} 个 …")
     with ThreadPoolExecutor(workers) as ex:
-        heroes = list(ex.map(
-            lambda h: _get(f"{FEED}/herodata?language=schinese&hero_id={h}")["result"]["data"]["heroes"][0],
-            hero_ids))
+        heroes = list(ex.map(_fetch_hero, hero_ids))
     listing = _get(f"{FEED}/itemlist?language=schinese")["result"]["data"]["itemabilities"]
     ids = [i["id"] for i in listing if i["name"].startswith("item_") and not i["name"].startswith("item_recipe")]
     log(f"  拉物品 {len(ids)} 个 …")
@@ -159,25 +164,36 @@ def fetch(hero_ids: list[int], log=_say, workers: int = 8) -> dict:
     return {"patch": patch, "fetched_at": int(time.time()), "heroes": heroes, "items": items}
 
 
-def local_patch() -> str | None:
-    """本机知识库是哪个版本（没有 / 读不了返回 None）"""
+def _read_cache() -> dict | None:
     try:
-        return json.loads((KB_DIR / "kb.json").read_text(encoding="utf-8")).get("patch")
+        return json.loads((KB_DIR / "kb.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
+def local_status() -> tuple[str | None, set[int]]:
+    """启动时一次读出知识库版本和已收录的英雄。"""
+    raw = _read_cache() or {}
+    return raw.get("patch"), {h["id"] for h in raw.get("heroes", [])}
+
+
 def update(hero_ids: list[int], log=_say, force: bool = False) -> bool:
-    """版本号（含字母小版本）没变就不重拉。返回是否更新了。"""
+    """同版本只补新英雄，换版本或强制更新才重拉整库。返回是否更新了。"""
     KB_DIR.mkdir(parents=True, exist_ok=True)
     meta = KB_DIR / "kb.json"
-    if not force and meta.exists():
-        old = local_patch()
-        if old == current_patch():
-            log(f"  知识库已是最新版本 {old}")
+    kb = None if force else _read_cache()
+    if kb and kb.get("patch") == current_patch():
+        # 例如 7.42a 上线后才出的贝格至友。按 ID 比，不靠数量或最大 ID。
+        missing = sorted(set(hero_ids) - {h["id"] for h in kb["heroes"]})
+        if not missing:
+            log(f"  知识库已是最新版本 {kb['patch']}")
             _update_cd_ops(log)
             return False
-    kb = fetch(hero_ids, log)
+        log(f"  补齐 {len(missing)} 个新英雄的技能资料 …")
+        kb["heroes"].extend(_fetch_hero(hid) for hid in missing)
+        kb["fetched_at"] = int(time.time())
+    else:
+        kb = fetch(hero_ids, log)
     meta.write_text(json.dumps(kb, ensure_ascii=False), encoding="utf-8")
     log(f"  知识库 {kb['patch']}：{len(kb['heroes'])} 个英雄、{len(kb['items'])} 件物品")
     _update_cd_ops(log)
@@ -216,7 +232,7 @@ _BUILTIN = {
 }
 
 
-def fill(text: str, ab: dict) -> str:
+def fill(text: str, ab: dict, upgrade: str = "") -> str:
     """%占位符% → 各级数值；%% → %；去掉 HTML 标签"""
     sv = {s["name"].lower(): s for s in ab.get("special_values") or []}
 
@@ -226,7 +242,11 @@ def fill(text: str, ab: dict) -> str:
             return "%"
         k = key.lower()
         if k in sv:
-            return _values(sv[k]["values_float"])
+            vals = sv[k]["values_float"]
+            # 贝格至友等英雄的升级专属参数基础值是 0，只有对应的升级说明用升级值。
+            if upgrade and not any(vals):
+                vals = sv[k].get(f"values_{upgrade}") or vals
+            return _values(vals)
         if k in _BUILTIN and ab.get(_BUILTIN[k]):
             return _values([v for v in ab[_BUILTIN[k]] if v] or ab[_BUILTIN[k]])
         return f"[{key}]"
@@ -343,7 +363,7 @@ def _entry(ab: dict, is_item: bool) -> Entry:
     return Entry(
         name=ab["name_loc"], key=ab["name"], text=fill(ab.get("desc_loc"), ab),
         notes=[fill(n, ab) for n in ab.get("notes_loc") or [] if n],
-        stats=stats, scepter=fill(ab.get("scepter_loc"), ab), shard=fill(ab.get("shard_loc"), ab),
+        stats=stats, scepter=fill(ab.get("scepter_loc"), ab, "scepter"), shard=fill(ab.get("shard_loc"), ab, "shard"),
         cooldown=_values(cd) if cd else "", mana=_values(mc) if mc else "",
         cost=ab.get("item_cost") or 0,
         neutral_tier=None if tier in (None, NOT_NEUTRAL, -1) else tier + 1,

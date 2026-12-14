@@ -76,6 +76,15 @@ class StratzWeekTest(unittest.TestCase):
 
 
 class FetchStatsTest(unittest.TestCase):
+    def test_explorer_minute_limit_recovers(self):
+        limited = mock.Mock(status_code=429, text='{"error":"minute rate limit exceeded"}')
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {"rows": [{"a": 150, "b": 1}]}
+        with mock.patch.object(http._session, "get", side_effect=[limited, ok]), \
+                mock.patch.object(http.time, "sleep") as sleep, self.assertLogs(http.logger, level="WARNING"):
+            self.assertEqual(http._sql("SELECT 150 a, 1 b"), [{"a": 150, "b": 1}])
+        self.assertGreaterEqual(sleep.call_args.args[0], 60)
+
     def run_fetch(self, patch, now):
         sqls = []
 
@@ -230,7 +239,7 @@ class EnsureKbTest(unittest.TestCase):
         from dota_assistant.core.heroes import Hero, HeroDB
         calls = []
         heroes = HeroDB([Hero(1, "antimage", "敌法师", "Anti-Mage", (), "agi")])
-        with mock.patch.object(kb, "local_patch", return_value=local), \
+        with mock.patch.object(kb, "local_status", return_value=(local, {1})), \
                 mock.patch.object(kb, "update", lambda ids, log=None, force=False: calls.append(("kb", ids, force))), \
                 mock.patch.object(update, "fetch_icons", lambda log=None: calls.append(("icons",))), \
                 mock.patch("dota_assistant.sources.assets.load_heroes", return_value=heroes), \
@@ -248,3 +257,53 @@ class EnsureKbTest(unittest.TestCase):
 
     def test_no_local_kb(self):
         self.assertTrue(self.run_ensure(None, "7.42a")[0])
+
+
+class NewHeroTest(unittest.TestCase):
+    def test_check_by_id_and_use_full_english_name(self):
+        from dota_assistant.app import start
+        from dota_assistant.core.heroes import Hero, HeroDB
+        from dota_assistant.sources import assets
+        old = HeroDB([Hero(155, "largo", "朗戈", "Largo", (), "str")])
+        od = [{"id": 150, "name": "npc_dota_hero_bex", "localized_name": "Bex",
+               "roles": ["Support"], "primary_attr": "int", "img": "/heroes/bex.png"}]
+        valve = {"id": 150, "name_loc": "贝格至友", "name_english_loc": "Bex & Bogg"}
+        with mock.patch.object(assets, "load_heroes", return_value=old), \
+                mock.patch.object(http, "_get", side_effect=[od, http.APIError("断网"),
+                                  {"result": {"data": {"heroes": [valve]}}}, od]):
+            self.assertIn("Bex", start.new_hero_reason())
+            self.assertIsNone(start.new_hero_reason())
+            h = assets.fetch_heroes()[0]
+        self.assertEqual((h["name_cn"], h["name_en"], h["key"]), ("贝格至友", "Bex & Bogg", "bex"))
+
+    def test_same_patch_repairs_only_missing_hero_and_retries_on_failure(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from dota_assistant import kb
+        from dota_assistant.app import start, update
+        from dota_assistant.core.heroes import Hero, HeroDB
+        from dota_assistant.sources import assets
+        heroes = HeroDB([Hero(155, "largo", "朗戈", "Largo", (), "str"),
+                         Hero(150, "bex", "贝格至友", "Bex & Bogg", (), "int")])
+        self.assertEqual(heroes.find("小贝").id, 150)
+        old = {"patch": "7.42a", "heroes": [{"id": 155}], "items": [{"id": 1}]}
+        hero = {"id": 150, "abilities": [{"name": "bex_cosmic_horrors"}]}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(kb, "KB_DIR", Path(d)), \
+                mock.patch.object(assets, "load_heroes", return_value=heroes), \
+                mock.patch.object(kb, "current_patch", return_value="7.42a"), \
+                mock.patch.object(kb, "_update_cd_ops"), mock.patch.object(update, "fetch_icons") as icons, \
+                mock.patch.object(kb, "_get", side_effect=[{"result": {"data": {"heroes": []}}},
+                                  {"result": {"data": {"heroes": [hero]}}}]) as get:
+            path = Path(d) / "kb.json"
+            path.write_text(json.dumps(old), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                start.ensure_kb()
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), old)
+            self.assertTrue(start.ensure_kb())
+            self.assertFalse(start.ensure_kb())
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["heroes"], old["heroes"] + [hero])
+            self.assertEqual(saved["items"], old["items"])
+            self.assertEqual(get.call_args_list, [mock.call(f"{kb.FEED}/herodata?language=schinese&hero_id=150")] * 2)
+            icons.assert_called_once()

@@ -22,15 +22,21 @@ logger = logging.getLogger(__name__)
 
 # ---------- 英雄表 ----------
 
+def fetch_hero_stats() -> list[dict]:
+    """用和英雄表一样的来源核对新英雄，避免 OpenDota 还没收录时每次启动都触发全量更新。"""
+    return http._get(f"{http.OPENDOTA}/heroStats")
+
+
 def fetch_heroes() -> list[dict]:
-    cn = {h["id"]: h["name_loc"] for h in http._get(VALVE_HEROLIST)["result"]["data"]["heroes"]}
+    names = {h["id"]: h for h in http._get(VALVE_HEROLIST)["result"]["data"]["heroes"]}
     out = []
-    for h in http._get(f"{http.OPENDOTA}/heroStats"):
+    for h in fetch_hero_stats():
+        valve = names.get(h["id"], {})
         out.append({
             "id": h["id"],
             "key": h["name"].removeprefix("npc_dota_hero_"),
-            "name_cn": cn.get(h["id"], h["localized_name"]),
-            "name_en": h["localized_name"],
+            "name_cn": valve.get("name_loc") or h["localized_name"],
+            "name_en": valve.get("name_english_loc") or h["localized_name"],
             "roles": h["roles"],
             "attr": h["primary_attr"],
             "img": h["img"].split("?")[0],

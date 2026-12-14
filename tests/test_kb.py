@@ -7,6 +7,14 @@ from dota_assistant import kb
 
 
 class FillTest(unittest.TestCase):
+    def test_upgrade_only_values(self):
+        ab = {"name": "bex_howling_mass", "name_loc": "神嚎之沌", "desc_loc": "%threshold%",
+              "shard_loc": "每失去%threshold%点护盾", "scepter_loc": "%threshold%/%base%",
+              "special_values": [{"name": "threshold", "values_float": [0], "values_shard": [300],
+                                  "values_scepter": [50]}, {"name": "base", "values_float": [10], "values_scepter": [5]}]}
+        e = kb._entry(ab, False)
+        self.assertEqual((e.text, e.shard, e.scepter), ("0", "每失去300点护盾", "50/10"))
+
     def test_placeholders_and_html(self):
         ab = {"special_values": [{"name": "chance", "values_float": [30, 35, 40]},
                                  {"name": "radius", "values_float": [300]}],

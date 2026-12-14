@@ -20,7 +20,7 @@ from pathlib import Path
 from . import update, upgrade
 from ..core import config
 from ..core.config import DATA_DIR, ROOT
-from ..sources import assets, player
+from ..sources import assets, http, player
 from ..sources import stats as stats_mod
 
 FULL_UPDATE_DAYS = 3
@@ -128,17 +128,30 @@ def full_update_reason(cfg: config.Config, patch_start=stats_mod.patch_start) ->
     return None
 
 
+def new_hero_reason() -> str | None:
+    """版本号没变也可能出新英雄，发现后连同位置、克制和配合一起刷新。"""
+    try:
+        known = assets.load_heroes().by_id
+        new = [h["localized_name"] for h in assets.fetch_hero_stats() if h["id"] not in known]
+    except (*http.NETWORK_ERRORS, OSError, KeyError, ValueError, TypeError) as e:
+        log.info("新英雄检查失败：%s", e)
+        return None
+    return f"有新英雄：{'、'.join(new)}" if new else None
+
+
 def ensure_kb(current_patch=None) -> bool:
     """知识库跟上 Valve 当前版本，**含字母小版本**：玩家 2026-11-25 定 7.42a 这种小版本不切胜率数据（full_update_reason
     不会因为它全量更新），但技能 / 物品数值变了，知识库（机制说明、AI 打法资料、大招冷却）得马上换。
     每台电脑启动时各自查一次（打包版自带的、游戏电脑上的都靠这个跟上），一个请求；返回是否更新了"""
     from .. import kb
     cur = (current_patch or kb.current_patch)()
-    old = kb.local_patch()
-    if old == cur:
+    old, known = kb.local_status()
+    ids = list(assets.load_heroes().by_id)
+    if old == cur and known.issuperset(ids):
         return False
-    _say(f"知识库更新到 {cur}{f'（本机是 {old}）' if old else ''}，约 1~2 分钟 …")
-    kb.update([h.id for h in assets.load_heroes()], log=lambda m: log.info(m.strip()), force=True)
+    if old != cur:
+        _say(f"知识库更新到 {cur}{f'（本机是 {old}）' if old else ''}，约 1~2 分钟 …")
+    kb.update(ids, log=lambda m: log.info(m.strip()), force=old != cur)
     update.fetch_icons(log=lambda m: log.info(m.strip()))     # 对面大招图标跟着知识库挑
     return True
 
@@ -146,7 +159,7 @@ def ensure_kb(current_patch=None) -> bool:
 def ensure_data(cfg: config.Config) -> None:
     stats = stats_mod.stats_path(cfg)
     try:
-        reason = full_update_reason(cfg)
+        reason = full_update_reason(cfg) or new_hero_reason()
         if reason:
             _say(f"更新数据（{reason}，约 5 分钟）…")
             update.update(cfg)                   # 里面已经带知识库

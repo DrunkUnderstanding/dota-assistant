@@ -39,9 +39,12 @@ _session.mount("https://", requests.adapters.HTTPAdapter(max_retries=Retry(
 def _get(url: str, **params):
     for attempt in range(4):
         r = _session.get(url, params=params, timeout=120)
-        if r.status_code == 429:
-            logger.warning("OpenDota 限速（429），%d 秒后重试：%s", 5 * (attempt + 1), url)
-            time.sleep(5 * (attempt + 1))
+        if r.status_code == 429 and attempt < 3:
+            # explorer 更新克制 / 配合时会撞分钟限额；原来最后一次请求只等了 5+10+15 秒。
+            minute_limit = "explorer" in url and "minute rate limit exceeded" in r.text.lower()
+            wait = 61 if minute_limit else 5 * (attempt + 1)
+            logger.warning("OpenDota 限速（429），%d 秒后重试：%s", wait, url)
+            time.sleep(wait)
             continue
         if r.status_code == 400 and "explorer" in url:
             return r.json()   # explorer 把 SQL 错误 / 超时放在 400 的 err 字段里

@@ -57,7 +57,7 @@
 
 | 功能 | 状态 | 还差什么 | 记录 |
 |---|---|---|---|
-| 知识库（7.42a：127 英雄、261 件物品） | ✅ | 每次启动对一下 Valve 当前版本，字母小版本也马上换（第 87 节） | [kb](../dota_assistant/kb/NOTES.md) |
+| 知识库（7.42a：128 英雄、261 件物品） | ✅ | 启动时核对版本和英雄 ID，同版本也能补新英雄；已补贝格至友（第 87、98 节） | [kb](../dota_assistant/kb/NOTES.md) |
 | 设置窗口 + AI 来源可选 | 🟡 | Anthropic API / OpenAI 兼容接口没真实调过 | [ai](../dota_assistant/ai/NOTES.md) |
 | 免安装打包 | 🟡 | 没在没装 Python / Node 的干净电脑上试过 | [packaging](../packaging/NOTES.md) |
 | 不填 key 也能用 | ✅ | — | [app](../dota_assistant/app/NOTES.md) |
@@ -247,3 +247,4 @@
 | 94 | 英雄克制查询网页：选英雄看克谁 / 被谁克，带对位胜率误差和官方原文机制理由（研究脚本 + 网页） | [research/NOTES](../dota_assistant/research/NOTES.md) |
 | 95 | 助手里的「英雄克制」页：控制面板按钮 / 点格子头像打开，数据现算、和选人推荐同一份 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
 | 97 | 英雄搭配：全英雄组合榜、指定搭档、同队胜率与搭配加成 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
+| 98 | 贝格至友：版本号没变也要补英雄，修正升级专属数值 | [kb/NOTES](../dota_assistant/kb/NOTES.md) |
