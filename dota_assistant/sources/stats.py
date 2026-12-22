@@ -7,6 +7,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from ..core import cache
 from ..core.config import DATA_DIR, Config
 from . import http
 
@@ -83,10 +84,7 @@ def require_patch(log=http._say) -> tuple[str, int]:
         raise http.APIError(f"版本表落后于本机已确认的 {previous[0]}，暂停刷新胜率")
     if patch != previous:
         DATA_DIR.mkdir(exist_ok=True)
-        path = DATA_DIR / "current_patch.json"
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"patch": patch[0], "start": patch[1]}), encoding="utf-8")
-        tmp.replace(path)
+        cache.write_json(DATA_DIR / "current_patch.json", {"patch": patch[0], "start": patch[1]})
     return patch
 
 

@@ -14,7 +14,7 @@
 |---|---|
 | `live/` | 实时主控 `Live`（类本体 + 六个 mixin + consts），见 [live/CLAUDE.md](live/CLAUDE.md) |
 | `webui.py` | 本机 HTTP 服务 `WebServer`（只听 127.0.0.1 随机端口）+ 启动 Electron（`find_electron` / `electron_command`），Electron 输出转进日志（`_pipe_electron`）；`overlay_config`；`serve` / `run` |
-| `start.py` | 一键启动（双击「启动助手.bat」→ `start` 命令）：清 `_update/` → 补 `config.toml` → 装 Electron → 写 GSI 配置 → 数据过期或有新英雄（`new_hero_reason`）就更新，否则 `ensure_kb` 核对知识库版本和英雄 ID → 导出网格头像 → 启动；`no_key_note` 提示缺 token / AI |
+| `start.py` | 一键启动（双击「启动助手.bat」→ `start` 命令）：清 `_update/` → 补 `config.toml` → 装 Electron → 写 GSI 配置 → 导出本地网格头像 → 开面板；`webui.run` 在后台跑 `refresh_data`，核对补丁、英雄和知识库，按需更新后通过 `Live.submit` 切换数据；`no_key_note` 提示缺 token / AI |
 | `demo.py` | 演示：按真实对局（`DEMO_MATCH` 9054096051）逐个选人，再当「假 Dota」把录像按 GSI 格式推给本地端口（`gsi_frames` / `run`） |
 | `update.py` | 全量更新数据（`update` 命令 / 启动时过期）：英雄表、头像、装备、知识库、顶栏图标、分位置数据、个人数据、克制矩阵按顺序拉一遍；`fetch_icons`；没 token 时 `fetch_positions_opendota` / `positions_from_lane_roles` 用 OpenDota 分路凑分位置数据 |
 | `upgrade.py` | 更新助手本身（数据更新是 `update.py`）：打包版看 GitHub Release、下 zip、核对 sha256、交给新包的 exe `upgrade --finish` 替换文件再重启；源码版 `git pull --ff-only` 再重启；`Updater` 给控制面板用 |
@@ -43,6 +43,7 @@
 - `tests/test_webui.py`：结构化视图、Live 主控（含局内提醒）、本地服务（含路径穿越）、SSE；不联网、不出声、不开窗口。
 - `tests/test_upgrade.py`：假 GitHub 接口、临时裸仓库当 GitHub、替换保留个人文件、失败挪回、面板状态。
 - `tests/test_nokey.py`：没 token / 调不了 AI 时 `update` / `start` 照常。
+- `tests/test_startup.py`：后台更新时操作、换版暂停、下载后重算、无缓存和限速退避（第 102 节）。
 - `tests/test_log.py`：Electron 输出转发；`tests/test_mates.py`：`/api/mates` 接口；`tests/test_counters.py`：`/api/counters` 接口。
 - 冒烟：`test_smoke` 核对前端请求的每个 `/api/xxx` 接口 webui 都有。
 

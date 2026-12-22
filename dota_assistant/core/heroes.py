@@ -65,6 +65,10 @@ class HeroDB:
     def __iter__(self):
         return iter(self.by_id.values())
 
+    def replace(self, other: HeroDB) -> None:
+        """保留控制面板、战绩和克制页共享的英雄表引用，整体换入新索引。"""
+        self.by_id, self._lookup = other.by_id, other._lookup
+
     def find(self, text: str) -> Hero:
         """按中文名 / 英文名 / 别名查英雄；唯一的子串匹配也接受。"""
         n = _norm(text)

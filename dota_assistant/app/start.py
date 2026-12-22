@@ -4,9 +4,8 @@
   1. 没有 config.toml → 从 config.example.toml 生成；好友代码、token、AI 来源在控制面板「设置」里填（第一次会自动弹出）
   2. 没装 Electron 界面 → 有 Node.js 就自动 npm install；没有就提示去装（打包版自带，不用装）
   3. 找到 Dota 安装目录 → 自动写 GSI 配置（第一次会提醒加启动项 -gamestateintegration）
-  4. 数据过期 → 自动更新（全量 3 天一次；含字母补丁，换版马上更新，上线头 days 天一天一次；个人数据半天一次）；
-     知识库每次启动看一眼，字母小版本（7.42a）也马上换
-  5. 启动助手
+  4. 用上次确认的同版本缓存打开助手，无缓存时先显示下载提示
+  5. 后台核对补丁、英雄和知识库，按需下载数据，回到 Live 工作线程重算当前阵容
 """
 from __future__ import annotations
 
@@ -15,7 +14,9 @@ import logging
 import shutil
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
+from typing import Callable
 
 from . import update, upgrade
 from ..core import config
@@ -155,32 +156,102 @@ def ensure_kb(current_patch=None) -> bool:
     return True
 
 
-def ensure_data(cfg: config.Config) -> None:
+def ensure_data(cfg: config.Config, *, on_patch: Callable[[tuple[str, int]], None] | None = None,
+                on_heroes: Callable[[], None] | None = None, repair: bool = False) -> bool | None:
+    """返回数据是否有更新。失败且同版缓存可用返回 None，无可用统计则抛错。"""
     try:
-        reason = full_update_reason(cfg) or new_hero_reason()
+        patch = stats_mod.require_patch(log=lambda m: log.info(m.strip()))
+        if on_patch:
+            on_patch(patch)
+        reason = full_update_reason(cfg, patch_start=lambda log: patch)
+        reason = reason or ("补齐本地数据" if repair else new_hero_reason())
+        changed = False
         if reason:
-            _say(f"更新数据（{reason}，约 5 分钟）…")
-            update.update(cfg)                   # 里面已经带知识库
+            _say(f"正在后台更新数据（{reason}），限速时会自动等待，可继续使用助手。")
+            update.update(cfg, patch=patch, on_heroes=on_heroes)
+            changed = True
         else:
             try:
-                ensure_kb()
+                changed = ensure_kb(current_patch=lambda: patch[0])
             except Exception as e:               # 知识库没跟上不影响选人推荐，用旧的照样开
                 log.info("知识库更新失败的详细信息", exc_info=True)
                 print(f"知识库没更新上（{e}），先用旧的。")
             if ((cfg.account_id and _age_hours(player.PLAYER_FILE) > PLAYER_UPDATE_HOURS)
                     or player.needs_update(cfg)):
-                player.update_player(cfg)
+                player.update_player(cfg, patch=patch)
+                changed = True
         if not assets.ITEM_ICON_DIR.exists():      # 装备图标是 2026-10-26 加的：老数据不用等全量更新
             assets.fetch_item_icons()
         if not assets.ICONS_DONE.exists():         # 顶栏图标 2026-10-27 起预下：老数据第一次启动补一遍
             update.fetch_icons()
+        return changed
     except Exception as e:
         log.info("数据更新失败的详细信息", exc_info=True)
         try:
             stats_mod.load_stats(cfg)
         except (OSError, ValueError):
             raise RuntimeError(f"更新失败（{e}），没有可用的当前版本胜率，请稍后重新更新。") from e
-        print(f"数据更新失败（{e}），先用上次确认的同版本数据。")
+        _say(f"后台更新失败（{e}），先用上次确认的同版本数据。")
+        return None
+
+
+def refresh_data(live) -> None:
+    """网络、读文件和构建引擎都在后台做。界面、识别、热键与切换数据共用 Live 队列。"""
+    from ..domain import advisor
+    from ..vision import recognize
+
+    cfg = replace(live.cfg)  # 设置窗口可能正在修改账号，整轮下载用同一份配置
+
+    def pause(message):
+        live.advisor = None
+        live.data_pending = live.message = message
+        live.refresh()
+
+    def checked(patch):
+        try:
+            stats_mod.load_stats(cfg)
+        except (OSError, ValueError):
+            live.submit(pause, f"正在后台下载 {patch[0]} 胜率，完成后自动显示推荐。")
+        else:
+            live.submit(setattr, live, "message", f"正在使用 {patch[0]} 本地数据，后台检查更新中。")
+
+    def heroes_ready():
+        db = assets.load_heroes()
+        if db.by_id == live.db.by_id and len(db.by_id) == live.bank.portraits:
+            return
+        bank = recognize.TemplateBank()
+        ensure_grid_portraits(cfg)
+
+        def apply():
+            live.db.replace(db)
+            live.bank = bank
+            live._cand_cache = (None, {})
+            live.refresh()
+
+        live.submit(apply)
+
+    def activate(fresh):
+        live.advisor = fresh
+        live.data_pending = ""
+        live.message = f"{fresh.engine.patch} 数据已更新，已按当前阵容重新推荐。"
+        live._kb_base = None
+        live.refresh()
+
+    try:
+        changed = ensure_data(cfg, on_patch=checked, on_heroes=heroes_ready,
+                              repair=live.advisor is None or not live.bank.portraits)
+        if changed:
+            live.submit(activate, advisor.Advisor(cfg))
+        elif changed is None:
+            if live.advisor is None:
+                live.submit(pause, "本地数据不完整，后台更新失败。请稍后重启助手重试。")
+            else:
+                live.submit(setattr, live, "message", "后台更新暂未完成，继续使用上次确认的同版本数据。")
+        else:
+            live.submit(setattr, live, "message", "已核对当前版本，选人数据可用。")
+    except Exception:
+        log.exception("后台未能加载当前版本数据")
+        live.submit(pause, "当前版本数据下载失败，暂时无法推荐。请稍后重启助手重试。")
 
 
 def no_key_note(cfg: config.Config) -> str:
@@ -209,11 +280,10 @@ def main() -> int:
     if not ensure_electron():
         return 1
     ensure_gsi(cfg)
-    ensure_data(cfg)
     ensure_grid_portraits(cfg)
     note = no_key_note(cfg)
     if note:
         _say(note)
-    _say("启动助手…（关掉控制面板窗口即退出）")
+    _say("启动助手… 数据将在后台更新，关掉控制面板窗口即退出。")
     from .webui import run
-    return run(cfg)
+    return run(cfg, refresh_data=refresh_data)

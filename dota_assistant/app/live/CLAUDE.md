@@ -42,6 +42,7 @@
 ## 注意事项 / 坑
 
 - **所有改状态的操作都排进同一个工作线程**（网页请求、热键、定时识别都只是往队列里丢任务）：mss 截屏句柄只能在创建它的线程里用，也省了加锁。耗时的（OCR、AI 打法、拉数据）放后台线程，完成后再 `submit` 回来。
+- 一键启动用 `allow_pending=True`。没有同版本数据时 `advisor` 可为 `None`，`refresh` 显示 `data_pending`，保留格子和位置。`app/start.refresh_data` 在后台构建新 Advisor，排队换入并重算（第 102 节）。
 - 快照和上次不同才推；`SECRET_FIELDS`（STRATZ token、API Key）不发给页面、不进日志（`action` 记日志时打码）。
 - 叠加层关掉后 `user_hidden` 一直保留，下一局也不会自动弹，要按 F8（HANDOFF 第 14 节）。
 - 宽度下限 `OVERLAY_WIDTH[0] = 400` 要和 `electron/main.js` 的 `MIN_WIDTH` 一致（HANDOFF 第 46 节）。

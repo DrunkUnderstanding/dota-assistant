@@ -12,6 +12,7 @@ from pathlib import Path
 
 import requests
 
+from ..core import cache
 from ..core.config import DATA_DIR
 from ..core.heroes import Hero, HeroDB
 from . import http
@@ -59,7 +60,7 @@ def fetch_portraits(log=http._say) -> None:
             continue
         r = http._session.get(CDN + h["img"], timeout=60)
         r.raise_for_status()
-        out.write_bytes(r.content)
+        cache.write_bytes(out, r.content)
         n += 1
     log(f"  头像：新下载 {n} 张，共 {len(list(PORTRAIT_DIR.glob('*.png')))} 张")
 
@@ -113,9 +114,9 @@ ITEMS_CONST = DATA_DIR / "opendota_items.json"
 def items_const() -> dict:
     """OpenDota 装备常量：key → {cost, components, …}"""
     if not ITEMS_CONST.exists():
-        import requests
-        ITEMS_CONST.write_text(requests.get("https://api.opendota.com/api/constants/items", timeout=60).text,
-                               encoding="utf-8")
+        r = requests.get(f"{http.OPENDOTA}/constants/items", timeout=60)
+        r.raise_for_status()
+        cache.write_json(ITEMS_CONST, r.json())
     return json.loads(ITEMS_CONST.read_text(encoding="utf-8"))
 
 
@@ -123,7 +124,7 @@ def fetch_items_const(log=http._say) -> None:
     """OpenDota 装备常量（价格 / 合成 / 图标地址，items_const 读）。以前只在没有时下一次、之后不再更新，
     版本改了价格 / 出了新装备跟不上；现在跟全量更新一起刷新"""
     raw = http._get(f"{http.OPENDOTA}/constants/items")
-    ITEMS_CONST.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    cache.write_json(ITEMS_CONST, raw)
     log(f"  装备常量：{len(raw)} 件")
 
 
@@ -139,7 +140,7 @@ def fetch_item_icons(log=http._say) -> None:
         if r.status_code == 404:          # 新版本刚出的装备 CDN 上可能还没图（7.42 的 stone_of_recall），跳过，下次 update 再试
             return job[0].stem
         r.raise_for_status()
-        job[0].write_bytes(r.content)
+        cache.write_bytes(job[0], r.content)
         return None
     with ThreadPoolExecutor(8) as pool:
         missing = [k for k in pool.map(get, todo) if k]

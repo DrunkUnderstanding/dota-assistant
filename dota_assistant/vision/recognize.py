@@ -139,7 +139,8 @@ def write_image(path: Path, img: np.ndarray) -> None:
 
 
 class TemplateBank:
-    def __init__(self, portrait_dir: Path = DATA_DIR / "portraits", template_dir: Path = TEMPLATE_DIR):
+    def __init__(self, portrait_dir: Path = DATA_DIR / "portraits", template_dir: Path = TEMPLATE_DIR,
+                 *, allow_empty: bool = False):
         self.template_dir = template_dir
         ids, feats = [], []
         for p in sorted(portrait_dir.glob("*.png")):
@@ -154,15 +155,15 @@ class TemplateBank:
                         ids.append(int(d.name))
                         feats.append(_feats(read_image(p)))
                         self.learned += 1
-        if not feats:
+        if not feats and not allow_empty:
             raise FileNotFoundError("没有任何头像模板，先运行：python -m dota_assistant update")
-        self.ids = np.array(ids)
-        self.feats = [np.stack([f[v] for f in feats]) for v in range(len(VIEWS))]   # 每种比法一个矩阵
+        self.ids = np.array(ids, dtype=int)
+        self.feats = [np.stack([f[v] for f in feats]) for v in range(len(VIEWS))] if feats else []
 
     def best(self, img: np.ndarray) -> tuple[int, float, float]:
         """返回 (最像的英雄 id，相似度，比第二像的别的 id 高出多少)；id=0 表示最像空位。
         几种挖噪点的比法（VIEWS）各比一次，用拉得最开的那种"""
-        if img.size == 0:
+        if img.size == 0 or not self.feats:
             return EMPTY, 0.0, 0.0
         out = (EMPTY, 0.0, -1.0)
         for F, f in zip(self.feats, _feats(img)):
@@ -180,7 +181,7 @@ class TemplateBank:
 
     def scores(self, img: np.ndarray) -> dict[int, float]:
         """每个英雄（不含空位）和这张图最像的那张模板的相似度（几种比法里最高的）"""
-        if img.size == 0:
+        if img.size == 0 or not self.feats:
             return {}
         sims = np.max([F @ f for F, f in zip(self.feats, _feats(img))], axis=0)
         out: dict[int, float] = {}
@@ -194,7 +195,8 @@ class TemplateBank:
         path = self.template_dir / str(hero_id) / f"{int(time.time() * 1000)}.png"
         write_image(path, img)
         self.ids = np.append(self.ids, hero_id)
-        self.feats = [np.vstack([F, f]) for F, f in zip(self.feats, _feats(img))]
+        self.feats = ([np.vstack([F, f]) for F, f in zip(self.feats, _feats(img))] if self.feats
+                      else [f[None, :] for f in _feats(img)])
         self.learned += 1
         return path
 

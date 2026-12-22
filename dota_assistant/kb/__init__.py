@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..core import cache
 from ..core.config import DATA_DIR, ROOT
 
 KB_DIR = DATA_DIR / "kb"
@@ -180,7 +181,6 @@ def local_status() -> tuple[str | None, set[int]]:
 def update(hero_ids: list[int], log=_say, force: bool = False) -> bool:
     """同版本只补新英雄，换版本或强制更新才重拉整库。返回是否更新了。"""
     KB_DIR.mkdir(parents=True, exist_ok=True)
-    meta = KB_DIR / "kb.json"
     kb = None if force else _read_cache()
     if kb and kb.get("patch") == current_patch():
         # 例如 7.42a 上线后才出的贝格至友。按 ID 比，不靠数量或最大 ID。
@@ -194,7 +194,7 @@ def update(hero_ids: list[int], log=_say, force: bool = False) -> bool:
         kb["fetched_at"] = int(time.time())
     else:
         kb = fetch(hero_ids, log)
-    meta.write_text(json.dumps(kb, ensure_ascii=False), encoding="utf-8")
+    cache.write_json(KB_DIR / "kb.json", kb)
     log(f"  知识库 {kb['patch']}：{len(kb['heroes'])} 个英雄、{len(kb['items'])} 件物品")
     _update_cd_ops(log)
     return True

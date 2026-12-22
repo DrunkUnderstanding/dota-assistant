@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 
 import requests
 from urllib3.util.retry import Retry
+from urllib3.exceptions import InvalidHeader
 
 from ..core.config import Config
 
@@ -34,19 +36,46 @@ _session = requests.Session()
 # 网络不稳时 STRATZ / OpenDota 偶尔直接断连接（SSL EOF / 10054）：连接层自动重试，HTTP 状态码仍由下面自己处理
 _session.mount("https://", requests.adapters.HTTPAdapter(max_retries=Retry(
     total=6, backoff_factor=1, allowed_methods=None, status_forcelist=(), raise_on_status=False)))
+# 有 Retry-After 时 urllib3 会自行重试 429 / 503，OpenDota 统一交给下面的有界重试。
+_session.mount(OPENDOTA + "/", requests.adapters.HTTPAdapter(max_retries=Retry(
+    total=6, backoff_factor=1, allowed_methods=None, respect_retry_after_header=False)))
+_explorer = threading.local()
+EXPLORER_INTERVAL = 10.5
+
+
+def _wait_explorer() -> None:
+    """实测分钟限速后每约 6 条 SQL 再次触发。只给撞过限速的下载线程放慢节奏。"""
+    if not hasattr(_explorer, "next_query"):
+        return
+    delay = _explorer.next_query - time.monotonic()
+    if delay > 0:
+        time.sleep(delay)
+    _explorer.next_query = time.monotonic() + EXPLORER_INTERVAL
 
 
 def _get(url: str, **params):
+    explorer = url == f"{OPENDOTA}/explorer"
     for attempt in range(4):
+        if explorer:
+            _wait_explorer()
         r = _session.get(url, params=params, timeout=120)
-        if r.status_code == 429 and attempt < 3:
-            # explorer 更新克制 / 配合时会撞分钟限额；原来最后一次请求只等了 5+10+15 秒。
-            minute_limit = "explorer" in url and "minute rate limit exceeded" in r.text.lower()
+        if attempt < 3 and (r.status_code == 429 or (explorer and r.status_code in (502, 503, 504))):
+            minute_limit = explorer and r.status_code == 429 and "minute rate limit exceeded" in r.text.lower()
             wait = 61 if minute_limit else 5 * (attempt + 1)
-            logger.warning("OpenDota 限速（429），%d 秒后重试：%s", wait, url)
+            retry_after = r.headers.get("Retry-After")
+            if isinstance(retry_after, str):
+                try:
+                    wait = max(wait, Retry().parse_retry_after(retry_after))
+                except InvalidHeader:
+                    pass
+            if minute_limit:
+                _explorer.next_query = 0
+            reason = "限速" if r.status_code == 429 else "暂时不可用"
+            source = "OpenDota" if url.startswith(OPENDOTA + "/") else "数据源"
+            logger.warning("%s %s（%d），%d 秒后重试：%s", source, reason, r.status_code, wait, url)
             time.sleep(wait)
             continue
-        if r.status_code == 400 and "explorer" in url:
+        if r.status_code == 400 and explorer:
             return r.json()   # explorer 把 SQL 错误 / 超时放在 400 的 err 字段里
         r.raise_for_status()
         return r.json()

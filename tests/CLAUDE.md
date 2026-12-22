@@ -34,6 +34,7 @@
 | `test_live.py` | GSI 服务（模拟 POST）、播报文案、找 Dota 目录 |
 | `test_webui.py` | 结构化视图、`Live` 主控各流程、本地服务（含路径穿越）、SSE |
 | `test_log.py` `test_upgrade.py` `test_nokey.py` | 日志、更新助手本身、不填 key 也能用 |
+| `test_startup.py` | 一键启动的后台更新、补丁切换、缓存保护和 OpenDota 限速重试 |
 | `test_backtest.py` `test_lanestate.py` | `research/backtest`、`research/lanestate` + `domain/lanelog` |
 
 ## 辅助文件

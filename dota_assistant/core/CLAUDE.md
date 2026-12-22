@@ -11,6 +11,7 @@
 | 文件 | 管什么 |
 |---|---|
 | `config.py` | `config.toml` → `Config` 数据类（字段说明在仓库根 `config.example.toml`）；运行目录 `ROOT`、`DATA_DIR`；`FROZEN`（打包版） |
+| `cache.py` | `write_json` / `write_bytes` 同目录临时文件写完再替换，供后台数据更新使用 |
 | `log.py` | 日志：每次启动一个 `logs/<时间>-<命令>.log`，留最近 `KEEP = 30` 个；token / API Key 打码；未捕获异常（含后台线程）带堆栈；`HTTPServer` 也在这里 |
 | `heroes.py` | `Hero`（frozen 数据类）、`HeroDB`（按中文名 / 英文名 / 简称 `ALIASES` / 唯一子串查找） |
 | `dota_install.py` | 找 Dota 2 安装目录：`config.toml` 的 `dota_dir`，或到本机各个 Steam 库里找（注册表 + `libraryfolders.vdf`） |

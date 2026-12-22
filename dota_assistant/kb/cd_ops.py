@@ -9,6 +9,7 @@ import json
 import re
 
 from .. import kb
+from ..core import cache
 
 MIN_CD = 40                  # 1 级冷却 ≥ 这么多秒的大招才给小条
 OPS_PATH = kb.KB_DIR / "cd_ops.json"
@@ -107,8 +108,7 @@ def update_ops(base: kb.KnowledgeBase | None = None, log=print, force: bool = Fa
         if found := cd_ops(read(hero_key), ab_key):
             ops[ab_key] = found
     OPS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OPS_PATH.write_text(json.dumps({"patch": base.patch, "source": source, "ops": ops}, ensure_ascii=False, indent=1),
-                        encoding="utf-8")
+    cache.write_json(OPS_PATH, {"patch": base.patch, "source": source, "ops": ops}, indent=1)
     log(f"  大招神杖 / 魔晶冷却：{len(ops)}/{len(need)} 个（{source}）")
     return ops
 

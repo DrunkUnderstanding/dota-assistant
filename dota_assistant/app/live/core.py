@@ -35,7 +35,8 @@ from ...vision import buybackscan, grid, roles
 from ...core import log as logs
 from ...core.config import Config
 from ...core.dota_install import find_dota
-from ...core.heroes import Hero
+from ...core.heroes import Hero, HeroDB
+from ...sources import assets
 from ...domain.engine import POSITION_NAMES
 from ...game.gsi import GSIServer
 from ...game.speech import Speaker
@@ -60,15 +61,27 @@ class Live(DraftMixin, InGameMixin, TimersMixin, CardsMixin, OverlayMixin, Setti
                  overlay_file: Path | None = None, coach_prepare: Callable | None = None,
                  brief_build: Callable | None = None, plan_build: Callable | None = None,
                  ban_watcher: grid.BanWatcher | None = None, read_roles: Callable | None = None,
-                 ocr: Callable | None = None):
-        """后面几个参数给测试换成假的；正常运行都不用传"""
+                 ocr: Callable | None = None, *, allow_pending: bool = False):
+        """一键启动传 allow_pending，缺少数据时先开面板。其余可选依赖供测试和回放替换。"""
         self.cfg = cfg
         self.config_file: Path | None = None    # 账号设置写到哪；None = 项目根目录的 config.toml，测试里换成临时文件
-        self.advisor = advisor or adv.Advisor(cfg)
-        self.db = self.advisor.db
+        self.data_pending = ""
+        try:
+            self.advisor = advisor or adv.Advisor(cfg)
+            self.db = self.advisor.db
+        except (OSError, ValueError, KeyError, TypeError):
+            if not allow_pending:
+                raise
+            log.info("本地推荐数据不可用，等后台更新", exc_info=True)
+            self.advisor = None
+            self.data_pending = "正在后台下载当前版本数据，完成后自动显示推荐。"
+            try:
+                self.db = assets.load_heroes()
+            except (OSError, ValueError, KeyError, TypeError):
+                self.db = HeroDB([])
         self.speaker = speaker or Speaker(cfg.voice_rate, cfg.voice)
         self.cal = calibration if calibration is not None else Calibration.load()
-        self.bank = bank or TemplateBank()
+        self.bank = bank or TemplateBank(allow_empty=allow_pending)
         self.screen = None
         if screen_factory is None:
             from ...vision.capture import Screen
@@ -431,6 +444,7 @@ class Live(DraftMixin, InGameMixin, TimersMixin, CardsMixin, OverlayMixin, Setti
                         for f, (text, short) in consts.HOTKEY_ACTIONS.items()],
             "hotkeys_failed": list(self.hotkeys.failed) if self.hotkeys else [],
             "message": self.message,
+            "hero_count": len(self.db.by_id),
         }
 
     def snapshot(self) -> dict:

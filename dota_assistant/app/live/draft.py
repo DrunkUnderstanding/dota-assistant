@@ -102,6 +102,10 @@ class DraftMixin:
         self.refresh()
 
     def refresh(self, force_speech: bool = False) -> None:
+        if self.advisor is None:
+            self.view = {}
+            self.show_notice("选人推荐暂不可用", [("note", self.data_pending)])
+            return
         draft = self.current_draft()
         advice = self.advisor.advise(draft, self.position)
         self.view = adv.render_view(advice, self.side())

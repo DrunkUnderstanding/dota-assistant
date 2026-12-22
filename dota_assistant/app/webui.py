@@ -312,8 +312,10 @@ def _pipe_electron(stream) -> None:
             elog.info(line)
 
 
-def run(cfg: Config, browser: bool = False) -> int:
+def run(cfg: Config, browser: bool = False, *, refresh_data=None) -> int:
     from .live import Live
-    live = Live(cfg)
+    live = Live(cfg, allow_pending=refresh_data is not None)
+    if refresh_data:
+        threading.Thread(target=refresh_data, args=(live,), daemon=True, name="data-update").start()
     live.updater.check_async(delay=5)                       # 启动后在后台看一眼 GitHub 有没有新版本
     return serve(live, browser)

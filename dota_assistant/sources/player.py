@@ -8,6 +8,7 @@ from collections import defaultdict
 
 import requests
 
+from ..core import cache
 from ..core.config import DATA_DIR, Config
 from . import http, stats
 
@@ -101,7 +102,7 @@ def update_player(cfg: Config, log=http._say, *, patch: tuple[str, int] | None =
     PLAYER_FILE.parent.mkdir(exist_ok=True)
     log("拉取个人数据 …")
     me = fetch_player(cfg, patch or stats.require_patch(log), log)
-    PLAYER_FILE.write_text(json.dumps(me, ensure_ascii=False), encoding="utf-8")
+    cache.write_json(PLAYER_FILE, me)
     by_pos: dict[str, int] = defaultdict(int)
     for v in me["heroes"].values():
         for pos, (g, _) in v.items():
@@ -126,7 +127,7 @@ def update_duo(cfg: Config, log=http._say) -> None:
            "name": (prof.get("profile") or {}).get("personaname"),
            "career": fetch_career(cfg.duo_account_id, log)}
     DUO_FILE.parent.mkdir(exist_ok=True)
-    DUO_FILE.write_text(json.dumps(duo, ensure_ascii=False), encoding="utf-8")
+    cache.write_json(DUO_FILE, duo)
     log(f"  {duo['name'] or cfg.duo_account_id}："
         + (f"生涯 {sum(g for g, _ in duo['career'].values())} 局" if duo["career"] else "没拿到（资料没公开？），给队友的推荐不按熟练度分"))
 

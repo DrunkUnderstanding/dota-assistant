@@ -31,7 +31,7 @@
 
 | 功能 | 状态 | 还差什么 | 记录 |
 |---|---|---|---|
-| 数据层（OpenDota 克制 / 配合、STRATZ 分位置、个人数据、头像） | ✅ | 12-14 起按完整版本号切胜率（含 7.42a 等字母补丁），换版启动时更新，拒用跨版缓存（第 100 节）；出装竖条的购买比例表 `item_vs.json` 还是 7.41f 的 | [sources](../dota_assistant/sources/NOTES.md) |
+| 数据层（OpenDota 克制 / 配合、STRATZ 分位置、个人数据、头像） | ✅ | 按完整补丁切胜率（第 100 节），一键启动先开面板，后台限速重试和刷新推荐（第 102 节）；出装竖条的购买比例表 `item_vs.json` 还是 7.41f 的 | [sources](../dota_assistant/sources/NOTES.md)、[app](../dota_assistant/app/NOTES.md) |
 | 打分引擎 + 推荐四小组（熟练 / 不熟练 × 胜率最高 / 克制最强） | ✅ 回测过 | 四小组、熟练度分组没实战看过；11-08 加「被强克不推荐 / 强克核心排前面」（第 67 节）；11-09 加克制等级 S~F、配合权重改 0.5、卡片「对线」（第 73、74 节），都没实战 | [domain](../dota_assistant/domain/NOTES.md) |
 | 屏幕识别（校准、模板、学习模板、去噪点、防误记） | 🟡 | 「全是风行者」「齐天大圣垃圾模板」修完，下一局天梯看日志 | [vision](../dota_assistant/vision/NOTES.md)、[app/live](../dota_assistant/app/live/NOTES.md) |
 | 禁用识别（选人网格红斜线） | 🟡 | 11-06 / 11-07 天梯里认错格、漏报黑鸟（旧图排列过期；鼠标停在英雄上的放大卡片盖住格子），改成边用边核对、跳过被盖住的格子 + 自动截图，下一局看 `shots/grid/`（第 65、66 节） | [vision](../dota_assistant/vision/NOTES.md) |
@@ -252,3 +252,4 @@
 | 99 | 免安装版随包附带详细使用说明，核对推荐算法和局内卡片默认设置 | [packaging/NOTES](../packaging/NOTES.md) |
 | 100 | 7.42a 单独统计：字母补丁切胜率，按时间校正样本范围，拒用其他补丁缓存 | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
 | 101 | 英雄搭配扩容：全榜分页、单英雄列全搭档、同队局数可选不限 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
+| 102 | OpenDota 限速时先开面板，后台更新并重算当前阵容 | [app/NOTES](../dota_assistant/app/NOTES.md) |

@@ -42,7 +42,7 @@
 - 克制 / 配合**自己用 explorer 对 `public_matches` 聚合**（天梯全英雄选择，时长 ≥15 分钟），不用 `/heroes/{id}/matchups`（那是职业比赛）。explorer 单次会超时，按 `match_id` 分块（`CHUNK_IDS` 100 万一块），超时自动对半拆；时间窗口用写死的 `IDS_PER_DAY` 估算（HANDOFF 第 5 节第 2 条、第 8 节）。
 - 分位置数据只算打到 `POSITION_MIN_MINUTES = 30` 分钟的局：STRATZ 不写 `maxTime` 默认只给 35 分钟（HANDOFF 第 29 节）。
 - STRATZ 请求要带 `Authorization: Bearer <token>` 和 `User-Agent: STRATZ_API`，不带 UA 会被拒（HANDOFF 第 9 节「常用命令」末尾）；行为快照会核对这两个请求头没丢（`tools/golden/README.md`「请求头核对」）。
-- STRATZ 个人对局接口会整体超时，`fetch_player` 自动退回 OpenDota（这次不带位置）；OpenDota 免费额度约每分钟 60 次，429 自动退避（HANDOFF 第 8 节）。
+- STRATZ 个人对局接口会整体超时，`fetch_player` 自动退回 OpenDota（这次不带位置）。OpenDota 429 退避时尊重 `Retry-After`，explorer 碰到分钟限速后只给当前下载线程的 SQL 降频（第 102 节）。
 - 没 token 也要能用：分位置改用 OpenDota 分路凑（HANDOFF 第 35 节）。
 - **每个补丁单独统计，包括字母小版本**（2026-12-14，第 100 节，取代第 87 节的合并规则）：`require_patch` 确认完整版本号和统计起点，写 `data/current_patch.json`。`fetch_stats` 每块按 `start_time` 取版本和天数的交集，`stratz_week` 显式取不跨补丁的当周，周中换版时分位置按天 / 小时、对线暂缺。个人近期天梯也按开局时间切，生涯局数只分熟练度。读缓存先核对版本和样本起点（`tests/test_patch_cut.py`）。
 - token 不能出现在日志 / 报错里。

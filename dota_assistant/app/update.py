@@ -10,10 +10,11 @@
 """
 from __future__ import annotations
 
-import json
 import time
 from collections import defaultdict
+from typing import Callable
 
+from ..core import cache
 from ..core.config import DATA_DIR, Config
 from ..core.heroes import HeroDB
 from ..sources import assets, http, player
@@ -82,15 +83,20 @@ def fetch_positions_opendota(db: HeroDB, log=http._say) -> dict:
 
 # ---------- 汇总 ----------
 
-def update(cfg: Config, log=http._say) -> None:
+def update(cfg: Config, log=http._say, *, patch: tuple[str, int] | None = None,
+           on_heroes: Callable[[], None] | None = None) -> None:
     DATA_DIR.mkdir(exist_ok=True)
-    patch = stats_mod.require_patch(log)
+    patch = patch or stats_mod.require_patch(log)
     log(f"当前版本 {patch[0]}，只统计 {time.strftime('%Y-%m-%d %H:%M', time.localtime(patch[1]))} 以后开始的对局")
     log("拉取英雄表 …")
     heroes = assets.fetch_heroes()
-    (DATA_DIR / "heroes.json").write_text(json.dumps(heroes, ensure_ascii=False, indent=1), encoding="utf-8")
+    if not heroes:
+        raise http.APIError("英雄表为空")
+    cache.write_json(DATA_DIR / "heroes.json", heroes, indent=1)
     log(f"  {len(heroes)} 个英雄")
     assets.fetch_portraits(log)
+    if on_heroes:
+        on_heroes()
     assets.fetch_items_const(log)
     assets.fetch_item_icons(log)
     log("知识库（Valve 官方技能 / 物品说明）…")
@@ -105,7 +111,7 @@ def update(cfg: Config, log=http._say) -> None:
             log(f"  没拉到（{e}），只复用同版本的分位置胜率")
         else:
             if pos["heroes"]:
-                stats_mod.positions_path(cfg).write_text(json.dumps(pos), encoding="utf-8")
+                cache.write_json(stats_mod.positions_path(cfg), pos)
                 log(f"  {len(pos['heroes'])} 个英雄")
             else:
                 log("  STRATZ 返回了空数据，只复用同版本的分位置胜率")
@@ -119,7 +125,7 @@ def update(cfg: Config, log=http._say) -> None:
                 log(f"  {patch[0]} 是这周中间上的，对线数据要等下周四（UTC）才有全是新版本的，选人卡片先不显示对线")
                 stats_mod.lanes_path(cfg).unlink(missing_ok=True)   # 旧版本的不留着凑
             elif any(row for rows in lanes["positions"].values() for row in rows.values()):
-                stats_mod.lanes_path(cfg).write_text(json.dumps(lanes), encoding="utf-8")
+                cache.write_json(stats_mod.lanes_path(cfg), lanes)
             else:
                 log("  STRATZ 返回了空数据，只复用同版本的对线数据")
     elif stats_mod.positions_source(cfg) != "stratz":      # 打包版自带同版本的数据就不用凑
@@ -129,7 +135,7 @@ def update(cfg: Config, log=http._say) -> None:
         except http.NETWORK_ERRORS as e:
             log(f"  没拉到（{e}），{'沿用上次的' if stats_mod.OPENDOTA_POSITIONS.exists() else '推荐先按定位标签粗筛位置'}")
         else:
-            stats_mod.OPENDOTA_POSITIONS.write_text(json.dumps(pos), encoding="utf-8")
+            cache.write_json(stats_mod.OPENDOTA_POSITIONS, pos)
             log(f"  {len(pos['heroes'])} 个英雄")
     try:
         player.update_player(cfg, log, patch=patch)
@@ -142,7 +148,5 @@ def update(cfg: Config, log=http._say) -> None:
     if stats_mod.require_patch(log) != patch:
         raise http.APIError("拉取期间补丁信息发生变化，请重新更新数据")
     path = stats_mod.stats_path(cfg)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(stats), encoding="utf-8")
-    tmp.replace(path)
+    cache.write_json(path, stats)
     log(f"完成：{stats['matches']} 局 → {stats_mod.stats_path(cfg).name}")

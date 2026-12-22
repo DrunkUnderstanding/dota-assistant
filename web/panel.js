@@ -531,10 +531,15 @@ $('#btn-upgrade-check').addEventListener('click', async () => {
 
 // ---------- 启动 ----------
 
-getJSON('/api/heroes').then((h) => { heroes = h; });
+let heroCount = null;
 
 connect((s) => {
   state = s;
+  if (heroCount !== s.status.hero_count) {
+    const count = heroCount = s.status.hero_count;
+    getJSON('/api/heroes').then((h) => { if (count === heroCount) heroes = h; })
+      .catch(() => { heroCount = null; });
+  }
   maybeFirstRun(s.config);
   paintSettings(s.settings);
   paintSlots(s);

@@ -79,10 +79,12 @@ class StratzWeekTest(unittest.TestCase):
 
 class FetchStatsTest(unittest.TestCase):
     def test_explorer_minute_limit_recovers(self):
+        import threading
         limited = mock.Mock(status_code=429, text='{"error":"minute rate limit exceeded"}')
         ok = mock.Mock(status_code=200)
         ok.json.return_value = {"rows": [{"a": 150, "b": 1}]}
-        with mock.patch.object(http._session, "get", side_effect=[limited, ok]), \
+        with mock.patch.object(http, "_explorer", threading.local()), \
+                mock.patch.object(http._session, "get", side_effect=[limited, ok]), \
                 mock.patch.object(http.time, "sleep") as sleep, self.assertLogs(http.logger, level="WARNING"):
             self.assertEqual(http._sql("SELECT 150 a, 1 b"), [{"a": 150, "b": 1}])
         self.assertGreaterEqual(sleep.call_args.args[0], 60)
