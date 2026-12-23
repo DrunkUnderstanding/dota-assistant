@@ -18,6 +18,7 @@
 | `golden/g_cassette.py` `g_clock.py` `g_files.py` `g_home.py` `g_normalize.py` | 网络 / OCR 录放、假时钟、文件变动记录、冻结目录、归一化（路径 / 堆栈 / 模块名 / 时间 / 内存地址） |
 | `check_isolation.py` | G4：跑单测前后比对 `data/` `shots/` `logs/` `templates/` `config.toml` `calibration.json`；`--root` 可多给几个目录，`--` 后面传给 unittest |
 | `browser_check.py` + `browser_console.mjs` | G6：临时运行目录起界面服务（同 `run --browser` 的 WebServer + Live，不开 GSI / 热键 / 截屏 / 语音 / AI），无头 Edge / Chrome 打开控制面板、叠加层、顶栏、队友战绩页、出装竖条、英雄克制页，`browser_console.mjs`（node）收控制台报错；页面每批 4 个、看完关标签页（SSE 长连接占着浏览器对同一主机的 6 条连接，一次开太多会卡死，第 80 节） |
+| `export_dark_carnival_souvenirs.py` | 从本机游戏文件导出《暗黑狂欢 · 迷乱奇境》的 186 件纪念品（relic），按英雄归类写到 `data/dark_carnival/`（`souvenirs.csv` / `souvenirs.json`，`--out` 可改目录）。归类靠描述里出现的技能名 / 英雄名投票（纪念品定义里没有英雄字段），一条都没命中的记为「通用」；游戏更新后重跑即可 |
 | `extract_camps.py` | 从本机游戏文件读野点 / 刷新框（触发器模型 PHYS 块）/ 莲花池 / 小地图范围（`maps/dota.vpk` 的地图实体，二进制 KV3 v5，照 ValveResourceFormat 的读法），和 `domain/camps.py` 的表对一遍；要另装 `zstandard lz4`（不进 requirements） |
 | `lock_deps.py` | 重新生成 `requirements.lock`（只锁 `requirements.txt` 里的包及传递依赖） |
 | `refactor/export_names.py` | 搬家清单：导出旧模块名字、合并 `docs/refactor/moves.json`、分层冲突分析（`test_layers` / `test_moves` 引用它） |
@@ -53,3 +54,4 @@
 
 - 2026-11-02 11:18:41：初建，内容来自 `tools/golden/README.md`、各脚本模块说明、HANDOFF 第 4 节。
 - 2026-11-04：HANDOFF 按模块拆分，过程记录搬进各模块 `NOTES.md`；「相关 HANDOFF 节」改成「设计记录」，指向 NOTES 和 HANDOFF 节号索引。
+- 2026-12-11：加 `export_dark_carnival_souvenirs.py`（暗黑狂欢·迷乱奇境 186 件纪念品按英雄归类，写 `data/dark_carnival/`）。
