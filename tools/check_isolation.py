@@ -32,10 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     rc = subprocess.run([sys.executable, "-m", "unittest", *rest], cwd=REPO).returncode
     changed = False
     for r in roots:
-        bad, known = sentinel.split_known(sentinel.diff(before[r], sentinel.snapshot(r)))
-        if known:
-            print(f"[G4] {r} 已知现有问题（不算失败）：")
-            print("\n".join(known))
+        bad = sentinel.diff(before[r], sentinel.snapshot(r))
         if bad:
             changed = True
             print(f"\n[G4] {r} 里的玩家数据被改动了（{len(bad)} 处）：")

@@ -182,7 +182,7 @@ class ImportTest(unittest.TestCase):
             self.assertGreaterEqual(res["n"], 30)
             self.assertEqual(res["threads"], [], "import 时起了线程")
             self.assertEqual(_listdir(Path(tmp)), [], "import 时往运行目录里写了东西")
-        bad, _ = sentinel.split_known(sentinel.diff(repo_before, sentinel.snapshot(REPO)))
+        bad = sentinel.diff(repo_before, sentinel.snapshot(REPO))
         self.assertEqual(bad, [], "import 时动了仓库根的玩家数据")
 
 
@@ -498,7 +498,7 @@ class CliSmokeTest(unittest.TestCase):
         self.assertIn("没有这个英雄", bad_name.stdout, _out(bad_name))
         for mark in CRASH_MARKS:
             self.assertNotIn(mark, bad_name.stderr, _out(bad_name))
-        bad, _ = sentinel.split_known(sentinel.diff(before, sentinel.snapshot(REPO)))
+        bad = sentinel.diff(before, sentinel.snapshot(REPO))
         self.assertEqual(bad, [], "suggest 改动了运行目录里的玩家数据")
 
 

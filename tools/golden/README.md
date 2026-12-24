@@ -131,4 +131,4 @@ cli 组的 `datetime.now()` 走真实时间，用到它的地方（日志文件�
   和回放里的假 `plan_build` 不会调）。
 - `os.startfile`（「打开日志」会弹资源管理器）、`webbrowser.open` 换成只记一笔；`winreg.OpenKey` 报错（不去注册表找 Steam / Dota，
   和这台机器装没装 Dota 无关）。
-- G4：`check` 前后用 `tests/tools/sentinel.py` 记一次仓库根的玩家目录，**任何**变化都算失败（不用 `sentinel.KNOWN` 给单测开的 `shots/gsi/` 豁免：golden 只该写临时冻结目录）。
+- G4：`check` 前后用 `tests/tools/sentinel.py` 记一次仓库根的玩家目录，**任何**变化都算失败。golden 只该写临时冻结目录。

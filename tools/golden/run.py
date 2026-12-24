@@ -146,7 +146,7 @@ def cmd_check(args) -> int:
             ok = False
             continue
         ok = compare(g, out) and ok
-    # 不用 sentinel.split_known 的「已知问题」豁免：那是给单测开的；golden 子进程只该写临时冻结目录，仓库根有任何变化都算失败
+    # golden 子进程只该写临时冻结目录，仓库根的玩家数据有任何变化都算失败。
     bad = sentinel.diff(before, sentinel.snapshot(REPO))
     if bad:
         ok = False

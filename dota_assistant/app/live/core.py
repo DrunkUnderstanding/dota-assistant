@@ -228,7 +228,7 @@ class Live(DraftMixin, InGameMixin, TimersMixin, CardsMixin, OverlayMixin, Setti
         return self
 
     def submit(self, fn: Callable, *args) -> Future:
-        """把操作丢给工作线程；返回的 Future 里是操作的返回值（一般是给状态栏的提示）"""
+        """把操作丢给工作线程；发布快照后 Future 才返回操作结果（一般是给状态栏的提示）"""
         fut: Future = Future()
         self._tasks.put((fn, args, fut))
         return fut
@@ -248,16 +248,27 @@ class Live(DraftMixin, InGameMixin, TimersMixin, CardsMixin, OverlayMixin, Setti
             self._run(fn, args, fut)
 
     def _run(self, fn, args, fut: Future | None) -> None:
+        if fut is not None and not fut.set_running_or_notify_cancel():
+            return
+        error = None
         try:
             res = fn(*args)
-            if fut:
-                fut.set_result(res)
         except Exception as e:                   # 单个操作出错不能拖垮整个助手
-            log.exception("操作出错：%s%s", getattr(fn, "__name__", fn), args or "")
+            log.exception("操作出错：%s", getattr(fn, "__name__", fn))
             self.message = f"出错：{e}（详情见日志）"
-            if fut:
-                fut.set_exception(e)
-        self.publish()
+            error = e
+        # 网页等操作返回就能读 /api/state，先发布本次变更（包括错误提示）再唤醒调用方。
+        try:
+            self.publish()
+        except Exception:
+            log.exception("发布快照失败")
+            if error is None:
+                error = RuntimeError("操作已执行，快照更新失败（详情见日志）")
+        if fut is not None:
+            if error is None:
+                fut.set_result(res)
+            else:
+                fut.set_exception(error)
 
     def subscribe(self) -> queue.Queue:
         q: queue.Queue = queue.Queue()
@@ -481,7 +492,8 @@ class Live(DraftMixin, InGameMixin, TimersMixin, CardsMixin, OverlayMixin, Setti
         return v
 
     def heroes(self) -> list[dict]:
-        return sorted(({"id": h.id, "name": h.name_cn, "en": h.name_en, "key": h.key, "attr": h.attr} for h in self.db),
+        return sorted(({"id": h.id, "name": h.name_cn, "en": h.name_en, "key": h.key, "attr": h.attr,
+                        "aliases": self.db.aliases[h.id]} for h in self.db),
                       key=lambda h: h["name"])
 
     def close(self) -> None:

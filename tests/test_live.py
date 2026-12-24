@@ -6,10 +6,11 @@ import time
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from dota_assistant.domain import advisor as adv
 from dota_assistant.game import gsi
-from dota_assistant.core import dota_install
+from dota_assistant.core import config, dota_install
 from dota_assistant.domain.engine import Engine, Suggestion
 from dota_assistant.game.gsi import GSIServer
 from dota_assistant.core.heroes import HeroDB
@@ -24,6 +25,13 @@ def free_port() -> int:
 
 class GSITest(unittest.TestCase):
     def test_parses_post(self):
+        # log_draft 会轮换旧文件，模拟推送也必须落在独立的运行目录。
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        override = patch.object(config, "ROOT", root)
+        override.start()
+        self.addCleanup(override.stop)
         port = free_port()
         srv = GSIServer(port).start()
         try:
@@ -40,6 +48,8 @@ class GSITest(unittest.TestCase):
             self.assertTrue(srv.state.in_draft)
             self.assertEqual(srv.state.team, "dire")
             self.assertEqual(srv.state.my_hero_key, "axe")
+            saved, = (root / "shots" / "gsi").glob("*.json")
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), body)
         finally:
             srv.stop()
             srv.server.server_close()
