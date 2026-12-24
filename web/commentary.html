@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dota 选人助手 · 录像解说</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="commentary.css">
+</head>
+<body>
+  <header>
+    <h1>录像解说</h1>
+    <span id="editor">正在检查 FilmCraft…</span>
+    <button id="download" hidden>官方下载</button>
+    <button id="locate">指定 FilmCraft</button>
+  </header>
+  <main>
+    <section>
+      <div class="row">
+        <strong id="name">本机录像</strong>
+        <button id="choose">选择录像</button>
+        <input id="file" type="file" accept=".mp4,.mov,.mkv,.m4v,.avi,.webm" hidden>
+      </div>
+      <div class="screen">
+        <video controls preload="metadata" hidden></video>
+        <p id="hint">选择一段录像，播放到想讲的位置，再添加标记。</p>
+      </div>
+      <form class="row" id="note">
+        <input id="time" aria-label="录像时间" placeholder="分:秒" value="00:00">
+        <button type="button" id="now">取播放时间</button>
+        <input id="text" aria-label="解说备注" maxlength="120" placeholder="这波为什么绕后？" required>
+        <button>添加标记</button>
+      </form>
+      <h2>在 FilmCraft 录自己的声音</h2>
+      <p>戴上耳机，把播放头移到标记前，在空白音轨（如 A2）点麦克风录旁白。说错了可以撤销重录，游戏原声在 A1 单独调节。</p>
+    </section>
+    <aside>
+      <h2>关联对局 <small>可选</small></h2>
+      <select aria-label="本机对局" id="match"><option value="">仅使用手动标记</option></select>
+      <p id="records">正在读取本机对线和死亡记录…</p>
+      <div id="sync" hidden>
+        <div class="row">
+          <label>录像时间<input id="videoTime" value="00:00"></label>
+          <span>对应</span>
+          <label>游戏时钟<input id="clock" value="00:00"></label>
+          <button id="align">取播放时间</button>
+        </div>
+        <p>填同一帧的两个时间（分:秒），号角前可填负数。暂停、变速或剪过的片段请核对标记。</p>
+      </div>
+      <h2>时间轴标记 <small id="count"></small></h2>
+      <div id="markers"></div>
+    </aside>
+  </main>
+  <footer>
+    <div id="result" role="status">工程保存在系统「视频」目录的 Dota 解说文件夹。只引用原片，请保留录像。</div>
+    <button id="reveal" hidden>查看工程</button>
+    <button id="create" disabled>创建工程并打开 FilmCraft</button>
+  </footer>
+  <script type="module" src="commentary.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // 控制面板：把 Python 推来的快照画出来，把操作发回去。局面以 Python 那边为准，这里不存状态。
 import { act, connect, getJSON } from './api.js';
-import { applyOverlayStyle, bindOverlayClicks, portrait, renderOverlay } from './view.js';
+import { openExtensions } from './extensions.js';
+import { applyOverlayStyle, bindOverlayClicks, esc, portrait, renderOverlay, searchHeroes } from './view.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -11,17 +12,34 @@ let state = null;
 let heroes = [];
 let lastMessage = '';
 
+const narrow = matchMedia('(max-width: 1060px)');
+const drawer = matchMedia('(max-width: 650px)');
+function setCompact(compact) {
+  document.body.classList.toggle('compact', compact);
+  $('#btn-sidebar').setAttribute('aria-expanded', String(!compact));
+}
+setCompact(narrow.matches);
+narrow.addEventListener('change', () => setCompact(narrow.matches));
+drawer.addEventListener('change', () => setCompact(narrow.matches));
+$('#btn-sidebar').addEventListener('click', () => setCompact(!document.body.classList.contains('compact')));
+document.addEventListener('click', (e) => {
+  if (drawer.matches && !e.target.closest('#btn-sidebar')) setCompact(true);
+});
+document.addEventListener('keydown', (e) => {
+  if (drawer.matches && e.key === 'Escape' && !$('dialog[open]')) setCompact(true);
+});
+
 // ---------- 格子 ----------
 
 for (const side of SIDES) {
   const box = $(`.team[data-side="${side}"] .slots`);
   for (let i = 0; i < 5; i++) {
     box.insertAdjacentHTML('beforeend', `
-      <div class="slot" data-i="${i}">
-        <div class="slot-art"><span class="slot-empty">空位</span></div>
-        <input type="text" autocomplete="off" spellcheck="false" placeholder="第 ${i + 1} 个">
+      <div class="draft-slot" data-i="${i}">
+        <button class="slot-art" type="button" tabindex="-1" title="输入英雄名"><span class="plus">+</span></button>
+        <input type="text" aria-label="${SIDE_NAME[side]}第 ${i + 1} 格" autocomplete="off" spellcheck="false" placeholder="第 ${i + 1} 格">
       </div>`);
-    const input = $$('.slot input', box)[i];
+    const input = $$('.draft-slot input', box)[i];
     input.dataset.side = side;
     input.dataset.index = i;
     attachAutocomplete(input, (text) => commitSlot(side, i, text));
@@ -40,7 +58,7 @@ attachAutocomplete(bans, (text) => {
 }, true);
 
 function paintSlots(s) {
-  // 不知道阵营时（GSI 没连上）推荐先按 side_assumed 分友敌，标签带问号提醒去下面「阵营」手动选
+  // 不知道阵营时先按 side_assumed 分友敌，标签注明推测。
   const v = s.overlay.view;
   const mine = v?.side || v?.side_assumed;
   const q = v?.side ? '' : '？';
@@ -48,24 +66,28 @@ function paintSlots(s) {
     const team = $(`.team[data-side="${side}"]`);
     team.classList.toggle('is-mine', mine === side);
     $('.team-tag', team).textContent = mine ? (mine === side ? '我方' : '对方') + q : '';
-    $('.team-tag', team).title = q ? '不知道你在哪边，先当天辉算；在夜魇就到下面「阵营」选夜魇' : '';
-    $$('.slot', team).forEach((el, i) => {
+    $('.team-tag', team).title = q ? '阵营未确认，暂按天辉计算。可在「我的阵营」手动切换' : '';
+    $('.team-count', team).textContent = `${s.slots[side].filter((slot) => slot.hero_id).length} / 5`;
+    $$('.draft-slot', team).forEach((el, i) => {
       const slot = s.slots[side][i];
       const input = $('input', el);
       if (document.activeElement !== input) input.value = input._sent = slot.text;   // 正在改的格子不覆盖
-      input.placeholder = slot.guess ? `? ${slot.guess}` : `第 ${i + 1} 个`;
+      input.placeholder = slot.guess ? `? ${slot.guess}` : `第 ${i + 1} 格`;
+      input.setAttribute('aria-invalid', String(!slot.valid));
       el.classList.toggle('is-bad', !slot.valid);
       el.classList.toggle('has-hero', !!slot.hero_id);
       const art = $('.slot-art', el);
-      const key = `${slot.hero_id || ''}|${slot.score ?? ''}|${slot.valid}`;
+      const key = `${slot.hero_id || ''}|${slot.score ?? ''}|${slot.valid}|${slot.text}`;
       if (art.dataset.key === key) return;
       art.dataset.key = key;
       art.dataset.hero = slot.hero_id || '';
+      art.tabIndex = slot.hero_id ? 0 : -1;
+      art.setAttribute('aria-label', slot.hero_id ? `查看${slot.text}的克制关系` : `编辑${SIDE_NAME[side]}第 ${i + 1} 格`);
       const score = slot.score != null ? `<span class="slot-score">${slot.score.toFixed(2)}</span>` : '';
       art.innerHTML = slot.hero_id
-        ? `<img src="${portrait(slot.hero_id)}" alt="">${score}`
-        : `<span>${slot.valid ? '空位' : '名字不对'}</span>${score}`;
-      art.title = [slot.hero_id ? '点头像看它的克制和搭配关系' : '', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
+        ? `<img src="${portrait(slot.hero_id)}" alt="${esc(slot.text)}">${score}`
+        : (slot.valid ? '<span class="plus">+</span>' : '<span>未找到</span>') + score;
+      art.title = [slot.hero_id ? `${slot.text} · 查看克制和搭配` : '输入英雄名', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
         .filter(Boolean).join('\n');
     });
   }
@@ -89,7 +111,11 @@ const TIMERS = ['buyback_timer', 'ult_timer', 'item_bar'];   // 叠加层卡片�
 for (const k of TIMERS) $(`#opt-${k}`).addEventListener('change', (e) => run('set', { key: k, value: e.target.checked }));
 
 function paintSettings(st) {
-  const mark = (id, v) => $$(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
+  const mark = (id, v) => $$(`#${id} button`).forEach((b) => {
+    const on = b.dataset.v === String(v);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
   mark('seg-position', st.position);
   mark('seg-side', st.side_mode);
   mark('seg-mode', st.mode);
@@ -131,12 +157,13 @@ function showProvider() {
 function openSettings() {
   const c = state?.config;
   if (!c) return;
+  $('#settings-error').textContent = '';
   form.account_id.value = c.account_id || '';
   form.duo_account_id.value = c.duo_account_id || '';
   form.stratz_token.value = '';
   form.stratz_token.placeholder = secretPlaceholder(c.stratz_token, '没有可以不填');
   form.ai_plan.checked = c.ai_plan;
-  form.ai_provider.innerHTML = Object.entries(c.providers).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  form.ai_provider.innerHTML = Object.entries(c.providers).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
   form.ai_provider.value = c.ai_provider;
   form.ai_api_key.value = '';
   form.ai_api_key.placeholder = secretPlaceholder(c.ai_api_key, '必填');
@@ -160,8 +187,8 @@ const KEY_CHOICES = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
 function paintHotkeyForm(list) {
   $('#hotkeys').innerHTML = list.map((h) => {
     const opts = KEY_CHOICES.includes(h.key) ? KEY_CHOICES : [h.key, ...KEY_CHOICES];   // config 里手写了别的键也留着
-    return `<label class="row"><span>${h.text}</span>
-      <select data-hotkey="${h.field}">${opts.map((k) => `<option${k === h.key ? ' selected' : ''}>${k}</option>`).join('')}</select>
+    return `<label class="row"><span>${esc(h.text)}</span>
+      <select data-hotkey="${esc(h.field)}">${opts.map((k) => `<option${k === h.key ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
     </label>`;
   }).join('');
   markDupKeys();
@@ -201,17 +228,23 @@ form.addEventListener('submit', async (e) => {
   // 有输入才发：只输了空白 = 清掉，什么都没输 = 不改
   if (form.stratz_token.value) payload.stratz_token = form.stratz_token.value.trim();
   if (form.ai_api_key.value) payload.ai_api_key = form.ai_api_key.value.trim();
-  if (markDupKeys()) { showMessage('有两个功能绑了同一个键，换一个再保存', true); return; }
+  if (markDupKeys()) {
+    $('#settings-error').textContent = '热键重复，请换一个再保存';
+    $('select.is-dup', form).focus();
+    return;
+  }
   payload.hotkeys = Object.fromEntries($$('#hotkeys select').map((x) => [x.dataset.hotkey, x.value]));
   const res = await act('save_settings', payload);
-  if (!res.ok) { showMessage(res.message, true); return; }
+  if (!res.ok) { $('#settings-error').textContent = res.message; return; }
   showMessage(res.message);
   dlg.close();
 });
 
 $('#settings-cancel').addEventListener('click', () => dlg.close());
 $('#btn-settings').addEventListener('click', openSettings);
-// 队友战绩是独立页：Electron 里开成新窗口（main.js 的 setWindowOpenHandler），浏览器里开新标签；已经开着就切过去
+// 工具页在独立窗口中打开，已经打开的直接切过去。
+$('#btn-extensions').addEventListener('click', openExtensions);
+
 let matesWin = null;
 $('#btn-mates').addEventListener('click', () => {
   if (matesWin && !matesWin.closed) matesWin.focus();
@@ -234,9 +267,10 @@ for (const art of $$('.slot-art')) {
   art.addEventListener('click', () => {
     const id = Number(art.dataset.hero);
     if (id) openCounters(id);
+    else art.nextElementSibling.focus();
   });
 }
-// 点顶栏的快捷键直接跳到设置里的热键
+// 点状态或底栏快捷键直接跳到对应设置。
 $('#status').addEventListener('click', (e) => {
   if (e.target.closest('.chip-dota')) {         // 没找到 Dota 目录：点状态直接去填
     openSettings();
@@ -244,12 +278,14 @@ $('#status').addEventListener('click', (e) => {
     form.dota_dir.focus();
     return;
   }
+});
+$('#shortcuts').addEventListener('click', (e) => {
   if (!e.target.closest('.chip-key')) return;
   openSettings();
   $('#hotkeys-head').scrollIntoView({ block: 'start' });
 });
 
-// 第一次打开、什么都没填时主动弹一次（只弹一次，之后点右上角「设置」）
+// 第一次打开、什么都没填时主动弹一次（只弹一次，之后点侧栏「设置」）
 let firstRunChecked = false;
 function maybeFirstRun(c) {
   if (firstRunChecked || !c) return;
@@ -269,15 +305,17 @@ function paintStatus(s) {
   const keys = st.hotkeys.map((h) => {
     const failed = st.hotkeys_failed.includes(h.key);
     const tip = `${h.key} ${h.text}${failed ? '（注册失败，被别的程序占用）' : ''}，点这里改键`;
-    return `<span class="chip chip-key ${failed ? 'chip-fail' : ''}" title="${tip}"><kbd>${h.key}</kbd><span class="key-full">${h.text}</span><span class="key-short">${h.short || h.text}</span></span>`;
+    return `<button class="chip chip-key ${failed ? 'chip-fail' : ''}" title="${esc(tip)}"><kbd>${esc(h.key)}</kbd>${esc(h.short || h.text)}</button>`;
   }).join('');
-  $('#status').innerHTML = `
-    <span class="chip ${st.gsi.state === 'nodota' ? 'chip-dota' : ''}" title="${st.gsi.tip || ''}"><i class="dot ${gsiDot}"></i>${st.gsi.text}</span>
-    <span class="chip"><i class="dot ${st.calibrated ? 'dot-ok' : 'dot-warn'}"></i>${st.calibrated ? '已校准' : '未校准'}</span>
-    <span class="chip" title="${st.last_scan ? `上次识别 ${st.last_scan}` : '还没识别过'}">${st.last_scan ? `<span class="chip-text">上次识别 </span>${st.last_scan}` : '未识别'}</span>
-    <span class="status-sep"></span>
-    ${keys}`;
+  const tag = st.gsi.state === 'nodota' ? 'button' : 'span';
+  const status = `<${tag} class="chip ${tag === 'button' ? 'chip-dota' : ''}" title="${esc(st.gsi.tip)}"><i class="dot ${gsiDot}"></i>${esc(st.gsi.text)}</${tag}>
+    <span class="chip"><i class="dot ${st.calibrated ? 'dot-ok' : 'dot-warn'}"></i>${st.calibrated ? '已校准' : '未校准'}</span>`;
+  for (const [el, html] of [[$('#status'), status], [$('#shortcuts'), keys]]) {
+    if (el._html !== html) el.innerHTML = el._html = html;
+  }
+  $('#last-scan').textContent = st.last_scan ? `上次识别 ${st.last_scan}` : '尚未识别';
   $('#btn-toggle').textContent = s.overlay.visible ? '隐藏叠加层' : '显示叠加层';
+  $('#btn-toggle').setAttribute('aria-pressed', String(s.overlay.visible));
   if (st.message && st.message !== lastMessage) showMessage(st.message);
   lastMessage = st.message;
 }
@@ -285,12 +323,14 @@ function paintStatus(s) {
 function showMessage(text, error = false) {
   const f = $('#footer');
   f.textContent = text;
+  f.title = text;
   f.classList.toggle('is-error', error);
 }
 
 async function run(type, payload) {
   const res = await act(type, payload);
   if (!res.ok) showMessage(res.message, true);
+  else if (type === 'refresh') showMessage('已按当前阵容重新推荐');
   else if (res.message) showMessage(res.message);
 }
 
@@ -306,16 +346,7 @@ function tokenOf(input, multi) {
 }
 
 function match(q) {
-  if (!q) return [];
-  const lq = q.toLowerCase();
-  const scored = [];
-  for (const h of heroes) {
-    const i = h.name.indexOf(q);
-    const j = h.en.toLowerCase().indexOf(lq);
-    if (i < 0 && j < 0) continue;
-    scored.push([i === 0 || j === 0 ? 0 : 1, h]);
-  }
-  return scored.sort((a, b) => a[0] - b[0]).slice(0, 8).map((x) => x[1]);
+  return q ? searchHeroes(heroes, q).slice(0, 8) : [];
 }
 
 function openAc(input, onCommit, multi) {
@@ -323,13 +354,30 @@ function openAc(input, onCommit, multi) {
   if (!items.length) return closeAc();
   acState = { input, items, on: 0, onCommit, multi };
   ac.innerHTML = items.map((h, k) => `
-    <div class="ac-item ${k === 0 ? 'on' : ''}" data-k="${k}"><img src="${portrait(h.id)}" alt="">${h.name}<small>${h.en}</small></div>`).join('');
+    <div class="ac-item ${k === 0 ? 'on' : ''}" data-k="${k}"><img src="${portrait(h.id)}" alt="">${esc(h.name)}<small>${esc(h.en)}</small></div>`).join('');
+  positionAc();
+  ac.scrollTop = 0;
+}
+
+function positionAc() {
+  if (!acState) return;
+  const { input, items } = acState;
   const r = input.getBoundingClientRect();
-  ac.style.left = `${r.left}px`;
-  ac.style.top = `${r.bottom + 4}px`;
-  ac.style.width = `${Math.max(200, multi ? 260 : r.width + 40)}px`;
+  const bounds = $('#board').getBoundingClientRect();
+  if (r.bottom < Math.max(0, bounds.top) || r.top > Math.min(innerHeight, bounds.bottom)) return closeAc();
+  const width = Math.min(285, innerWidth - 16);
+  const below = innerHeight - r.bottom - 12;
+  const above = r.top - 12;
+  const up = below < Math.min(284, items.length * 34 + 12) && above > below;
+  ac.style.width = `${width}px`;
+  ac.style.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`;
+  ac.style.maxHeight = `${Math.min(284, up ? above : below)}px`;
+  ac.style.top = up ? 'auto' : `${r.bottom + 4}px`;
+  ac.style.bottom = up ? `${innerHeight - r.top + 4}px` : 'auto';
   ac.hidden = false;
 }
+for (const el of [$('#board'), $('.main')]) el.addEventListener('scroll', positionAc);
+window.addEventListener('resize', positionAc);
 
 function closeAc() {
   acState = null;
@@ -352,7 +400,7 @@ function pick(k) {
 }
 
 function focusNext(input) {
-  const all = $$('.slot input');
+  const all = $$('.draft-slot input');
   const k = all.indexOf(input);
   if (k >= 0 && k + 1 < all.length) all[k + 1].focus();
   else input.blur();
@@ -361,21 +409,25 @@ function focusNext(input) {
 function attachAutocomplete(input, commit, multi = false) {
   // 选补全项、回车、失焦都会提交，同一个值只发一次（paint 写回服务器的值时也会更新 _sent）
   const onCommit = (text) => {
+    if (multi) text = text.replace(/[，,]\s*$/, '');
     if (text === input._sent) return;
     input._sent = text;
     commit(text);
   };
   input.addEventListener('input', () => openAc(input, onCommit, multi));
   input.addEventListener('keydown', (e) => {
+    // 输入法确认候选字时也会收到回车，等组字完成后再处理选英雄和跳格。
+    if (e.isComposing || e.keyCode === 229) return;
     if (acState?.input === input) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const n = acState.items.length;
         acState.on = (acState.on + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         $$('.ac-item', ac).forEach((el, k) => el.classList.toggle('on', k === acState.on));
+        $('.ac-item.on', ac).scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (e.key === 'Enter' || e.key === 'Tab') {
+      if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
         if (tokenOf(input, multi)) { e.preventDefault(); pick(acState.on); return; }
       }
       if (e.key === 'Escape') { closeAc(); return; }
@@ -383,10 +435,9 @@ function attachAutocomplete(input, commit, multi = false) {
     if (e.key === 'Enter') { onCommit(input.value); if (!multi) focusNext(input); }
   });
   input.addEventListener('blur', () => {
-    setTimeout(() => {               // 让点击补全项先生效
-      if (acState?.input === input) closeAc();
-      onCommit(input.value);
-    }, 120);
+    // 补全项在 mousedown 时已经选定。失焦立即提交，避免先刷新或被新快照覆盖。
+    if (acState?.input === input) closeAc();
+    onCommit(input.value);
   });
 }
 
@@ -395,8 +446,93 @@ ac.addEventListener('mousedown', (e) => {
   if (item && acState) { e.preventDefault(); pick(Number(item.dataset.k)); }
 });
 
+// ---------- 快捷操作：沿用页面按钮及查询窗口，Ctrl+K 只在面板有焦点时生效 ----------
+const commands = $('#commands');
+const commandSearch = $('#command-search');
+const commandList = $('#command-list');
+let choices = [];
+let selected = 0;
+function paintCommands() {
+  const q = commandSearch.value.trim();
+  const buttons = $$('.sidebar .btn-mates, .sidebar [data-act], .actions button, #btn-toggle, #btn-settings, #btn-extensions');
+  choices = buttons.map((button) => ({
+    name: button.textContent.trim(), hint: button.id === 'btn-extensions' ? '录像解说 · FilmCraft' :
+      button.classList.contains('btn-mates') ? '打开窗口' : '操作',
+    choose: () => button.click(),
+  }));
+  choices.push({
+    name: '叠加层设置', hint: '外观、计时与出装',
+    choose: () => {
+      $('#overlay-options').open = true;
+      $('#overlay-options summary').focus();
+    },
+  });
+  choices = choices.filter((c) => c.name && (c.name + c.hint).includes(q));
+  for (const h of match(q)) {
+    choices.push({ name: h.name, hero: h.id, hint: '查看克制', choose: () => openCounters(h.id) });
+  }
+  selected = 0;
+  commandList.innerHTML = choices.map((c, i) => `<button type="button" data-choice="${i}" class="${i ? '' : 'on'}">
+    ${c.hero ? `<img src="${portrait(c.hero)}" alt="">` : ''}${esc(c.name)}<small>${esc(c.hint)}</small></button>`).join('')
+    || '<p>没有匹配的操作或英雄</p>';
+  commandList.scrollTop = 0;
+}
+function openCommands() {
+  if ($('dialog[open]')) return;
+  commandSearch.value = '';
+  paintCommands();
+  commands.showModal();
+}
+function chooseCommand(i) {
+  if (!choices[i]) return;
+  commands.close();
+  choices[i].choose();
+}
+$('#btn-commands').addEventListener('click', openCommands);
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
+  e.preventDefault();
+  if (!e.repeat) commands.open ? commands.close() : openCommands();
+});
+commandSearch.addEventListener('input', paintCommands);
+commandSearch.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229 || !choices.length) return;
+  if (e.key === 'Enter') {
+    e.preventDefault(); // 不能让同一次回车再按下新弹窗里自动聚焦的按钮
+    return chooseCommand(selected);
+  }
+  if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  selected = (selected + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+  $$('button', commandList).forEach((b, i) => b.classList.toggle('on', i === selected));
+  commandList.children[selected].scrollIntoView({ block: 'nearest' });
+});
+commandList.addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (button) chooseCommand(Number(button.dataset.choice));
+});
+
 // 右侧预览和叠加层一样能点：推荐英雄 → 选它怎么打，标签 → 翻页，× → 关卡片
 bindOverlayClicks($('#preview'), run);
+const stage = $('.preview-stage');
+const jump = $('#btn-picks');
+function syncJump() {
+  const group = $('.ov-group', stage);
+  jump.hidden = !group || stage.scrollHeight <= stage.clientHeight;
+  if (jump.hidden) return;
+  const atPicks = stage.scrollTop > 0 && (group.getBoundingClientRect().top <= stage.getBoundingClientRect().top + 16
+    || stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 1);
+  jump.textContent = atPicks ? '回到顶部 ↑' : '跳到推荐 ↓';
+}
+stage.addEventListener('scroll', syncJump);
+const previewSize = new ResizeObserver(syncJump);
+previewSize.observe(stage);
+previewSize.observe($('#preview'));
+jump.addEventListener('click', () => {
+  const group = $('.ov-group', stage);
+  if (jump.textContent.includes('↑')) stage.scrollTop = 0;
+  else if (group) stage.scrollTop += group.getBoundingClientRect().top - stage.getBoundingClientRect().top - 10;
+});
 
 // ---------- 叠加层外观：拖的时候只改内存（游戏里的叠加层马上跟着变），松手 / 点色块才写 config.toml ----------
 
@@ -458,7 +594,7 @@ function upgradeLine(u) {
   const ver = u.current ? `当前 ${u.current}${u.latest ? `，GitHub 上最新 ${u.latest}` : ''}` : '';
   const what = u.state === 'error' ? u.error
     : UP_BUSY[u.state] ? UP_BUSY[u.state] + (u.state === 'downloading' ? ` ${Math.round(u.progress * 100)}%` : '')
-    : u.available ? '有新版本，点顶栏「有新版本」看更新内容' : u.reason;
+    : u.available ? '有新版本，点侧栏「有新版本」看更新内容' : u.reason;
   return [ver, what].filter(Boolean).join('\n');
 }
 
@@ -511,7 +647,7 @@ $$('dialog').forEach((d) => { if (d !== upDlg) d.addEventListener('close', remin
 
 $('#btn-upgrade').addEventListener('click', () => { if (!upDlg.open) upDlg.showModal(); });
 $('#upgrade-later').addEventListener('click', () => upDlg.close());
-// 不更新就关掉（「以后再说」或 Esc）：这个版本以后不再自己弹，顶栏「有新版本」按钮还在
+// 关闭后这个版本不再自动弹出，侧栏「有新版本」按钮还在。
 upDlg.addEventListener('close', () => {
   if (!upLast.available || ['downloading', 'installing', 'restarting'].includes(upLast.state)) return;
   upDismissed = upLast.latest;
@@ -538,17 +674,21 @@ connect((s) => {
   if (heroCount !== s.status.hero_count) {
     const count = heroCount = s.status.hero_count;
     getJSON('/api/heroes').then((h) => { if (count === heroCount) heroes = h; })
-      .catch(() => { heroCount = null; });
+      .catch(() => {
+        if (count !== heroCount) return;
+        heroCount = null;
+        showMessage('英雄列表加载失败，可直接输入完整英雄名', true);
+      });
   }
   maybeFirstRun(s.config);
   paintSettings(s.settings);
   paintSlots(s);
   paintStatus(s);
-  renderOverlay($('#preview'), s.overlay.view);
-  $('#preview').classList.toggle('is-hidden', !s.overlay.visible);
+  if ($('#preview')._view?.kind !== s.overlay.view?.kind) stage.scrollTop = 0;
+  if (renderOverlay($('#preview'), s.overlay.view)) syncJump();
   paintOverlayStyle(s.overlay.style);
   paintUpgrade(s.upgrade);
 }, (ok) => {
   if (!ok) showMessage('和助手断开了（python 那边退出了？），正在重连…', true);
-  else if ($('#footer').classList.contains('is-error')) showMessage('已重新连上助手');
+  else showMessage('已连接助手');
 });

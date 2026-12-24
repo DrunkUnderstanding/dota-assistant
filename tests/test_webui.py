@@ -1597,6 +1597,7 @@ class WebServerTest(unittest.TestCase):
         self.assertIn("控制面板".encode(), body)
         _, _, body = self.get("/api/heroes")
         self.assertEqual({h["id"] for h in json.loads(body)}, {h.id for h in HEROES})
+        self.assertIn("冰女", next(h["aliases"] for h in json.loads(body) if h["en"] == "Crystal Maiden"))
         _, _, body = self.get("/api/config")
         self.assertIn("opacity", json.loads(body))
 

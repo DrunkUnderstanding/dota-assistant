@@ -411,18 +411,26 @@ function createPanel() {
   panel = new BrowserWindow({
     width: 1140, height: 780, minWidth: 900, minHeight: 600,
     title: 'Dota 选人助手 · 控制面板',
+    webPreferences: { preload: path.join(__dirname, 'extensions-preload.js') },
     backgroundColor: '#0b0e13',
     autoHideMenuBar: true,
     show: false,
   });
   watch(panel, '控制面板');
-  // 控制面板 window.open 的本机页面（队友战绩 mates.html、英雄克制 counters.html）开成普通窗口；别的网址一律不开
-  panel.webContents.setWindowOpenHandler(({ url }) => (url.startsWith(`${SERVER}/`)
-    ? { action: 'allow', overrideBrowserWindowOptions: {
+  const extensionFor = require('./extensions').register(panel, SERVER);
+  panel.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith(`${SERVER}/`)) return { action: 'deny' };
+    const ext = extensionFor(url);
+    return { action: 'allow', overrideBrowserWindowOptions: {
       width: 1240, height: 860, minWidth: 900, minHeight: 560,
-      backgroundColor: '#0b0e13', autoHideMenuBar: true } }
-    : { action: 'deny' }));
-  panel.webContents.on('did-create-window', (win, details) => watch(win, details.url.includes('/counters.html') ? '英雄克制' : '队友战绩'));
+      backgroundColor: '#0b0e13', autoHideMenuBar: true,
+      webPreferences: ext ? { preload: path.join(__dirname, ext.preload) } : {} } };
+  });
+  panel.webContents.on('did-create-window', (win, details) => {
+    const ext = extensionFor(details.url);
+    watch(win, ext?.title || (details.url.includes('/counters.html') ? '英雄克制' : '队友战绩'));
+    ext?.attach(win, details.url, ext);
+  });
   panel.loadURL(`${SERVER}/panel.html`);
   panel.once('ready-to-show', () => panel.show());
   panel.on('closed', () => { panel = null; app.quit(); });

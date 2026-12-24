@@ -3,23 +3,24 @@
 // 英雄搭配（#pairs 或 #pairs/英雄id）：全组合榜 / 指定英雄的搭档，按加成或实战胜率排序。
 // 数据都在 Python 那边（/api/counters、/api/counters/<id>、/api/counters/pairs），和选人推荐是同一份统计、同一套算法。
 import { getJSON } from './api.js';
-import { esc, portrait } from './view.js';
+import { esc, portrait, searchHeroes } from './view.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const MIN_OPTS = [500, 1000, 3000, 6000];
 const PAIR_PAGE_SIZE = 100;
-const TOP_OPTS = [[12, '前 12'], [25, '前 25'], [999, '全部']];
+const ALL = 999;
+const TOP_OPTS = [[12, '前 12'], [25, '前 25'], [ALL, '全部']];
 const ATTRS = [['str', '力量'], ['agi', '敏捷'], ['int', '智力'], ['all', '全才']];
 
 let meta = null;                  // /api/counters：数据说明 + 英雄列表
 const H = new Map();              // 英雄 id → {id, name, en, attr, wr, games}
 const cache = new Map();          // 英雄 id → rows（这次打开期间数据不会变）
 let pairs = null;
+let loadError = '';
 const state = { hero: null, min: 500, top: 12, onlyWhy: false, q: '', pairs: false, pairMin: 100, sort: 'best' };
 
 const fmt = (n) => n.toLocaleString('en-US');
 const sign = (v, digits = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits);
-const matches = (h, q) => !q || h.name.toLowerCase().includes(q) || h.en.toLowerCase().includes(q);
 
 function showMessage(text, error = false) {
   const f = $('#footer');
@@ -28,15 +29,20 @@ function showMessage(text, error = false) {
   f.classList.toggle('is-error', error);
 }
 
+function errorView(message) {
+  return `<div class="ct-blank"><strong>数据加载失败</strong><span class="is-error">${esc(message)}</span>
+    <br><button class="btn primary" data-retry>重试</button></div>`;
+}
+
 // ---------- 左边：英雄网格 ----------
 
 function drawGrid() {
-  const q = state.q;
-  const btn = (h) => `<button class="ct-hb${h.id === state.hero ? ' on' : ''}" data-id="${h.id}" title="${esc(h.name)}（${esc(h.en)}）">
+  const results = searchHeroes(meta.heroes, state.q);
+  const btn = (h) => `<button class="ct-hb${h.id === state.hero ? ' on' : ''}" aria-pressed="${h.id === state.hero}" data-id="${h.id}" title="${esc(h.name)}（${esc(h.en)}）">
     <img src="${portrait(h.id)}" alt="" loading="lazy"><span>${esc(h.name)}</span></button>`;
   const known = new Set(ATTRS.map(([k]) => k));
   const groups = [...ATTRS, ['', '其他']].map(([k, label]) => {
-    const list = meta.heroes.filter((h) => (k ? h.attr === k : !known.has(h.attr)) && matches(h, q));
+    const list = results.filter((h) => k ? h.attr === k : !known.has(h.attr));
     return list.length ? `<div class="ct-attr">${label} · ${list.length}</div>${list.map(btn).join('')}` : '';
   });
   $('#grid').innerHTML = groups.join('') || '<div class="ct-empty">没找到这个英雄</div>';
@@ -46,17 +52,34 @@ $('#grid').addEventListener('click', (e) => {
   const b = e.target.closest('.ct-hb');
   if (b) go(Number(b.dataset.id));
 });
-$('#search').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); drawGrid(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input, select')) return;
+  e.preventDefault();
+  $('#search').select();
+});
+$('#search').addEventListener('input', (e) => {
+  state.q = e.target.value.trim().toLowerCase();
+  drawGrid();
+  $('#grid').scrollTop = 0;
+});
 $('#search').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
+  if (e.key !== 'Enter' || e.isComposing) return;
   const first = $('#grid .ct-hb');
   if (!first) return;
   e.target.value = state.q = '';              // 选完清掉搜索词，网格回到全部英雄
-  if (Number(first.dataset.id) === state.hero) drawGrid();
+  if (Number(first.dataset.id) === state.hero) {
+    drawGrid();
+    $('#grid .ct-hb.on')?.scrollIntoView({ block: 'nearest' });
+  }
   else go(Number(first.dataset.id));
 });
 
 // ---------- 顶栏：筛选 ----------
+
+function selectButton(button, selected) {
+  button.classList.toggle('on', selected);
+  button.setAttribute('aria-pressed', String(selected));
+}
 
 function seg(id, opts, key) {
   const el = $(`#${id}`);
@@ -117,15 +140,14 @@ function pairHTML(r, hero) {
 
 function renderPairs(view, hero, page = 0) {
   if (!pairs) { view.innerHTML = '<div class="ct-blank">正在算搭配…</div>'; return; }
-  const q = $('#partner').value.trim().toLowerCase();
+  const ids = new Set(searchHeroes(meta.heroes, $('#partner').value).map((h) => h.id));
   const rows = pairs.filter(({ a, b, games }) => {
     if (games < state.pairMin) return false;
-    if (!hero) return matches(H.get(a), q) || matches(H.get(b), q);
-    return (a === hero.id && matches(H.get(b), q)) || (b === hero.id && matches(H.get(a), q));
+    if (!hero) return ids.has(a) || ids.has(b);
+    return (a === hero.id && ids.has(b)) || (b === hero.id && ids.has(a));
   });
   const compare = { best: (a, b) => b.syn - a.syn, worst: (a, b) => a.syn - b.syn, wr: (a, b) => b.wr - a.wr };
   rows.sort((a, b) => compare[state.sort](a, b) || b.games - a.games);
-  document.querySelectorAll('#order button').forEach((b) => b.classList.toggle('on', b.dataset.sort === state.sort));
   // 单英雄一次列完；全榜每次只画一页。筛选、改排序、切英雄都从第一页开始。
   const pages = hero ? 1 : Math.ceil(rows.length / PAIR_PAGE_SIZE);
   $('#pair-pages').hidden = pages <= 1;
@@ -160,7 +182,7 @@ function renderPairs(view, hero, page = 0) {
 
 // ---------- 右边：一个英雄的对位 ----------
 
-const reasons = (list, cls) => list.map((r) => `<div class="ct-r ${cls}">${esc(r.t)}</div>`).join('');
+const reasons = (list, cls) => list.map((r) => `<span class="ct-r ${cls}">${esc(r.t)}</span>`).join('');
 const quotes = (list) => list.map((r) => r.q.map(([who, ab, s]) => `<div><b>${esc(who)} · ${esc(ab)}</b>：${esc(s)}</div>`).join('')).join('');
 
 // side = over：这个英雄克对面，主理由是 good；under：对面克这个英雄，主理由是 bad
@@ -181,7 +203,7 @@ function rowHTML(r, side) {
       <div class="ct-num"><div class="ct-pt ${cls}">${sign(r.adv)}</div>
         <div class="ct-wr">${r.wr.toFixed(1)}% ±${r.ci.toFixed(1)} · ${fmt(r.games)} 局</div></div>
     </div>
-    ${any ? `<div class="ct-why can-open">${why}</div><div class="ct-q">${quotes(main.concat(contra))}</div>` : ''}
+    ${any ? `<details class="ct-why"><summary>${why}</summary><div class="ct-q">${quotes(main.concat(contra))}</div></details>` : ''}
   </div>`;
 }
 
@@ -196,14 +218,18 @@ const HELP = `<details class="card ct-help"><summary>怎么看这些数</summary
 </ul></details>`;
 
 function render() {
-  document.querySelectorAll('#seg-min button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === state.min));
-  document.querySelectorAll('#seg-pair-min button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === state.pairMin));
-  document.querySelectorAll('#seg-top button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === state.top));
+  document.querySelectorAll('#seg-min button').forEach((b) => selectButton(b, Number(b.dataset.v) === state.min));
+  document.querySelectorAll('#seg-pair-min button').forEach((b) => selectButton(b, Number(b.dataset.v) === state.pairMin));
+  document.querySelectorAll('#seg-top button').forEach((b) => selectButton(b, Number(b.dataset.v) === state.top));
+  document.querySelectorAll('#order button').forEach((b) => selectButton(b, b.dataset.sort === state.sort));
+  if (!meta) return;
   const view = $('#view');
+  if (loadError) { view.innerHTML = errorView(loadError); return; }
   const h = H.get(state.hero);
   if (state.pairs) return renderPairs(view, h);
   if (!h) {
-    view.innerHTML = '<div class="ct-blank">点左边的英雄头像，或者搜名字回车。<br>在控制面板的「当前局面」里点已选英雄的头像，也会直接打开它的克制关系。</div>';
+    view.innerHTML = `<div class="ct-blank"><strong>选择英雄，查看克制关系</strong>
+      点击左侧头像，或按 / 搜索中英文名，回车选择。<br>也可以从控制面板直接点击已选英雄的头像。</div>`;
     return;
   }
   const all = cache.get(h.id);
@@ -214,7 +240,7 @@ function render() {
   const col = (cls, title, note, list, side) => `<div class="card ct-col ${cls}">
     <div class="card-head"><h2>${title}</h2><span class="card-hint">${note} · ${list.length} 个</span></div>
     ${list.slice(0, state.top).map((r) => rowHTML(r, side)).join('') || '<div class="ct-empty">没有符合条件的对位</div>'}
-    ${list.length > state.top ? `<div class="ct-more">还有 ${list.length - state.top} 个，上面「显示」切「全部」看</div>` : ''}</div>`;
+    ${list.length > state.top ? `<button class="ct-more">显示全部对位（还有 ${list.length - state.top} 个）</button>` : ''}</div>`;
   view.innerHTML = `
     <div class="ct-head"><img src="${portrait(h.id)}" alt="">
       <div><h1>${esc(h.name)}</h1>
@@ -227,10 +253,17 @@ function render() {
 }
 
 $('#view').addEventListener('click', (e) => {
+  if (e.target.closest('[data-retry]')) return meta ? show() : init();
+  if (e.target.closest('.ct-more')) {
+    const view = $('#view');
+    const scroll = view.scrollTop;
+    state.top = ALL;
+    render();
+    view.scrollTop = scroll;
+    return;
+  }
   const to = e.target.closest('.ct-go');
   if (to) { go(Number(to.dataset.id)); return; }
-  const why = e.target.closest('.ct-why.can-open');
-  if (why) why.closest('.ct-row').classList.toggle('open');
 });
 
 // ---------- 地址栏 ----------
@@ -239,18 +272,22 @@ function go(id, team = state.pairs) {
   location.hash = team ? `pairs${id ? `/${id}` : ''}` : String(id || '');
 }
 
+let request = 0;
 async function show() {
   if (!meta) return;
+  const current = ++request;
+  loadError = '';
   const [first, second] = location.hash.slice(1).split('/');
   const team = first === 'pairs';
   const id = Number(team ? second : first);
+  const hero = H.has(id) ? id : null;
+  if (state.pairs !== team || state.hero !== hero) $('#partner').value = '';
   state.pairs = team;
-  state.hero = H.has(id) ? id : null;
-  $('#vs').classList.toggle('on', !team);
-  $('#pairs').classList.toggle('on', team);
+  state.hero = hero;
+  selectButton($('#vs'), !team);
+  selectButton($('#pairs'), team);
   $('#pair-tools').hidden = !team;
   $('#pair-all').hidden = !state.hero;
-  $('#partner').value = '';
   $('#partner').placeholder = state.hero ? '搜搭档（中文名 / 英文名）' : '按英雄名筛选组合';
   $('#only-why').closest('label').hidden = team;
   $('#min-label').textContent = team ? '同队局数' : '对位局数';
@@ -264,19 +301,21 @@ async function show() {
   if (team ? pairs : !state.hero || cache.has(id)) return;
   try {
     const res = await getJSON(team ? '/api/counters/pairs' : `/api/counters/${id}`);
-    if (!res.ok) throw new Error(res.message);
+    if (!res.ok) throw new Error(res.message || '助手暂时无法提供数据');
+    if (current !== request) return;
     if (team) pairs = res.pairs.filter((r) => H.has(r.a) && H.has(r.b));
     else cache.set(id, res.rows);
   } catch (e) {
-    if (state.pairs === team && (team || state.hero === id)) $('#view').innerHTML = `<div class="ct-blank is-error">${esc(e.message)}</div>`;
-    return;
+    if (current !== request) return;
+    loadError = e.message;
   }
-  if (state.pairs === team && (team || state.hero === id)) render();
+  render();
 }
 
 window.addEventListener('hashchange', show);
 
 async function init() {
+  $('#view').innerHTML = '<div class="ct-blank">正在加载英雄数据…</div>';
   let res;
   try {
     res = await getJSON('/api/counters');
@@ -284,11 +323,12 @@ async function init() {
     res = { ok: false, message: `连不上助手：${e.message}` };
   }
   if (!res.ok) {
-    $('#view').innerHTML = `<div class="ct-blank is-error">${esc(res.message)}</div>`;
+    $('#view').innerHTML = errorView(res.message);
     showMessage(res.message, true);
     return;
   }
   meta = res;
+  $('#search').disabled = false;
   meta.heroes.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   meta.heroes.forEach((h) => H.set(h.id, h));
   state.min = meta.min_pair;

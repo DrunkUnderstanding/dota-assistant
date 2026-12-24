@@ -101,7 +101,8 @@ def electron() -> None:
             pak.unlink()
     app = ui / "resources" / "app"
     app.mkdir(parents=True)
-    for f in ("main.js", "preload.js", "package.json"):
+    for f in ("main.js", "preload.js", "extensions.js", "extensions-preload.js",
+              "commentary-preload.js", "filmcraft.js", "package.json"):
         shutil.copy2(ROOT / "electron" / f, app / f)
 
 

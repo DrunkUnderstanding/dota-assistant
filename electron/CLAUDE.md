@@ -13,6 +13,8 @@
 | 文件 | 管什么 |
 |---|---|
 | `main.js` | 主进程：开窗口、穿透切换、拖动 / 改大小、多屏定位、日志转发 |
+| `extensions.js`、`extensions-preload.js` | 控制面板扩展管理，`catalog()` 登记扩展与页面、安装包信息和适配函数，主进程负责校验、解压、取消和受管卸载。`node --test tests/extensions.test.cjs` 验证（第 106 节） |
+| `commentary-preload.js`、`filmcraft.js` | 仅供 `/commentary.html` 的本机文件选择、定位 Windows FilmCraft、用 CLI 建工程、启动编辑器（第 107 节） |
 | `preload.js` | 预加载脚本：只暴露 `window.overlayShell` 几个口子（`setLocked` / `setHitRects` / `dragStart` / `dragEnd` / `resizeStart` / `resizeEnd`），叠加层和顶栏计时条共用 |
 | `package.json` | 只有 devDependency `electron` 44.2.0；`npm install` 装 Electron 本体（`node_modules/` 不进 git） |
 | `package-lock.json` | npm 锁文件 |
@@ -38,7 +40,7 @@
 
 ## 依赖
 
-- 只依赖 Electron 本身；页面都从 `SERVER` 加载。打包版：Electron 本体放 `ui/`，`main.js` / `preload.js` / `package.json` 复制进 `ui/resources/app/`（`packaging/build.py`）。
+- 页面都从 `SERVER` 加载。打包版的 Electron 放 `ui/`，`packaging/build.py` 把主进程脚本、preload、扩展适配脚本和 `package.json` 复制进 `ui/resources/app/`。Windows 扩展安装使用系统 `curl.exe` 和 `tar.exe`。
 - 没装 Node.js 时 `start` 提示去装；npm 装完有时没下载 Electron 本体，`start.py` 补跑 `node node_modules/electron/install.js`（HANDOFF 第 12 节）。
 
 ## 对应测试 / 检查

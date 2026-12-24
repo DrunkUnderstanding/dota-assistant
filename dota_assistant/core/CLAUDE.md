@@ -25,6 +25,7 @@
 - `config.ROOT`：环境变量 `DOTA_ASSISTANT_HOME` 有值时用它（行为快照 / 测试用冻结目录）；打包版是 exe 所在目录；否则是仓库根。
 - `log.setup(cfg, 命令名, to_file=...)`、`log.latest()`、`log.open_dir()`；各模块照常 `logging.getLogger(__name__)`，没调 `setup()` 时什么都不输出。
 - `HeroDB.find(text)` 找不到 / 多个匹配时抛 `KeyError`（消息是给人看的中文）；`find_many(list)`。
+- `HeroDB.aliases[英雄 id]` 列出已按查找规则解析到该英雄的简称，供面板补全和独立查询页使用。
 - `dota_install.is_dota_dir(d)`：要有 `game/dota/pak01_dir.vpk` 才算；`steam_libraries()`；`find_dota(...)`。
 - `gsi_fields.buyback_left(raw)`：买活冷却还剩几秒。
 - `vpk.VPK(dir_path)`：建目录、按路径取文件。

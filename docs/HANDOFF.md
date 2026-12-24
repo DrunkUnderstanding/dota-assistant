@@ -37,7 +37,7 @@
 | 禁用识别（选人网格红斜线） | 🟡 | 11-06 / 11-07 天梯里认错格、漏报黑鸟（旧图排列过期；鼠标停在英雄上的放大卡片盖住格子），改成边用边核对、跳过被盖住的格子 + 自动截图，下一局看 `shots/grid/`（第 65、66 节） | [vision](../dota_assistant/vision/NOTES.md) |
 | 对面分路 + 对线打法、剩余位置、机制说明 / 「如果选 X」 | 🟡 | 没在真实选人 / Electron 里看过 | [domain](../dota_assistant/domain/NOTES.md) |
 | 这局不想玩、对面最后一手（猜）、叠加层上改位置（含标题栏改我的位置、和队友对调，第 77 节） | 🟡 | 真实选人里没用过 | [domain](../dota_assistant/domain/NOTES.md) |
-| 叠加层 + 控制面板（网页 + Electron）、上下滚 / 收起 | ✅ / 🟡 | 没在 Dota 上方实测；副屏拖动、真鼠标拉宽高没跑完 | [web](../web/NOTES.md)、[electron](../electron/NOTES.md) |
+| 叠加层 + 控制面板（网页 + Electron）、上下滚 / 收起 | ✅ / 🟡 | 已改侧栏、Ctrl+K 和阵容编辑（第 103 节），待实战验证游戏上方显示及副屏拖动 | [web](../web/NOTES.md)、[electron](../electron/NOTES.md) |
 
 **局内**
 
@@ -63,8 +63,9 @@
 | 不填 key 也能用 | ✅ | — | [app](../dota_assistant/app/NOTES.md) |
 | 更新助手 + 查到新版本自己弹窗 | 🟡 | 更新真实发布走通过；自己弹窗下次发 Release 时看 | [app](../dota_assistant/app/NOTES.md) |
 | 队友战绩（独立页） | 🟡 | 没公开比赛数据的人显示成什么样没看过 | [domain](../dota_assistant/domain/NOTES.md) |
-| 英雄克制与搭配（独立页：查克制理由、全英雄组合榜、指定搭档） | ✅ | 控制面板顶栏打开；组合榜可翻页、同队局数可选不限（第 95、97、101 节），打包版没试 | [domain](../dota_assistant/domain/NOTES.md) |
+| 英雄克制与搭配（独立页：查克制理由、全英雄组合榜、指定搭档） | ✅ | 侧栏打开，按 `/` 搜索，组合榜可翻页、同队局数可选不限（第 95、97、101、103 节），打包版没试 | [domain](../dota_assistant/domain/NOTES.md) |
 | 对线优劣回测 + 实战记录 | 🟡 | GSI 的 kills / assists / level 没在真实推送见过 | [research](../dota_assistant/research/NOTES.md) |
+| 扩展 → 录像解说（FilmCraft） | 🟡 | 按需安装或选择已有程序，已验证建工程、对齐标记、打开 4K 短片，待长局实录旁白（第 106、107 节） | [app](../dota_assistant/app/NOTES.md)、[electron](../electron/NOTES.md) |
 | 工程化重构（分层子包 + 门禁） | 🟡 已合并 main | 玩家用重构后的版本打一局天梯 | [docs/refactor](refactor/NOTES.md) |
 
 ## 3. 下一步
@@ -253,3 +254,8 @@
 | 100 | 7.42a 单独统计：字母补丁切胜率，按时间校正样本范围，拒用其他补丁缓存 | [sources/NOTES](../dota_assistant/sources/NOTES.md) |
 | 101 | 英雄搭配扩容：全榜分页、单英雄列全搭档、同队局数可选不限 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
 | 102 | OpenDota 限速时先开面板，后台更新并重算当前阵容 | [app/NOTES](../dota_assistant/app/NOTES.md) |
+| 103 | 选人面板、Ctrl+K、独立查询页和预览调整 | [web/NOTES](../web/NOTES.md) |
+| 104 | 实时操作完成前发布快照，隔离模拟 GSI 推送 | [app/live/NOTES](../dota_assistant/app/live/NOTES.md) |
+| 105 | 重复推荐时复用克星排序 | [domain/NOTES](../dota_assistant/domain/NOTES.md) |
+| 106 | 控制面板扩展管理与 FilmCraft 可选安装 | [electron/NOTES](../electron/NOTES.md) |
+| 107 | 录像解说：本机对线 / 死亡标记、手动备注、创建 FilmCraft 工程 | [app/NOTES](../dota_assistant/app/NOTES.md) |

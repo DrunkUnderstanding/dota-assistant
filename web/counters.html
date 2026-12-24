@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dota 选人助手 · 英雄克制与搭配</title>
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="counters.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>
-    <div class="seg" id="mode"><button id="vs" class="on">英雄克制</button><button id="pairs">英雄搭配</button></div>
-  </div>
+  <nav id="mode" aria-label="查询类型">
+    <button id="vs" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 4 1 12 15M3 20l6-7m5-4 3-4 4-1-1 4-4 4M4 4l1 4 10 9M3 14l6 6m6 0 6-6"/></svg>英雄克制</button>
+    <button id="pairs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-16a4 4 0 0 1 0 8m2 2a5 5 0 0 1 4 5v1"/></svg>英雄搭配</button>
+  </nav>
   <div class="ct-tools">
     <div class="field">
       <span class="field-label" id="min-label" title="局数下限：局数越多，胜率误差通常越小">对位局数</span>
@@ -24,17 +24,21 @@
       <div class="seg" id="seg-top"></div>
     </div>
     <div class="field" id="pair-pages" hidden>
-      <button class="btn btn-small" id="prev">上一页</button>
+      <button class="btn" id="prev" title="上一页" aria-label="上一页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
       <select id="page" class="ct-search" aria-label="组合榜页码"></select>
-      <button class="btn btn-small" id="next">下一页</button>
+      <button class="btn" id="next" title="下一页" aria-label="下一页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     </div>
-    <label class="switch" title="只留下官方技能原文写得出理由的对位"><input type="checkbox" id="only-why"><i></i>只看有机制理由的</label>
+    <label class="switch" title="只留下官方技能原文写得出理由的对位"><input type="checkbox" id="only-why">只看有机制理由的</label>
   </div>
 </header>
 
 <main class="ct-main">
-  <aside class="card ct-side">
-    <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄（中英文名），回车选择">
+  <aside class="ct-side">
+    <label class="ct-find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input class="ct-search" id="search" type="search" autocomplete="off" spellcheck="false" placeholder="搜英雄名或简称" aria-label="搜索英雄，回车选择" aria-keyshortcuts="/" disabled>
+      <kbd>/</kbd>
+    </label>
     <div class="ct-grid" id="grid"></div>
   </aside>
   <section class="ct-results">
@@ -47,11 +51,11 @@
         </div>
       </div>
     </div>
-    <div class="ct-view" id="view"></div>
+    <div class="ct-view" id="view"><div class="ct-blank">正在加载英雄数据…</div></div>
   </section>
 </main>
 
-<footer class="footer" id="footer"></footer>
+<footer class="footer" id="footer" role="status"></footer>
 <script type="module" src="counters.js"></script>
 </body>
 </html>

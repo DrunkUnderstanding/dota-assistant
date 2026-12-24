@@ -5,6 +5,20 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 export const portrait = (id) => `/portraits/${id}.png`;
 
+// 简称来自 HeroDB。完整名称和简称优先，避免输入 PA 回车时选到 Pangolier。
+export function searchHeroes(heroes, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return heroes;
+  const prefix = [], other = [];
+  for (const h of heroes) {
+    const names = [h.name, h.en].map((s) => s.toLowerCase());
+    if (names.includes(q) || h.aliases?.some((a) => a.toLowerCase() === q)) return [h];
+    if (names.some((s) => s.startsWith(q))) prefix.push(h);
+    else if (names.some((s) => s.includes(q))) other.push(h);
+  }
+  return prefix.concat(other);
+}
+
 // 一行字里的装备显示成图标（itembuild.line_view 的 parts：str 原样，{item} 一件装备，{group} 并列几件），名字在悬停提示里；
 // 图标没下载到时显示名字。★ = 针对这局、· = 之后常见、✚ = 按死法补的，和文字版同一套记号
 const MARK = { counter: '★', common: '·', death: '✚', avoid: '✕', got: '✓', less: '↓' };

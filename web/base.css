@@ -1,28 +1,32 @@
 /* 共用：配色 / 字体 + 叠加层卡片样式（叠加层窗口和控制面板预览都用） */
 :root {
-  --bg: #0b0e13;
-  --surface: #121821;
-  --surface-2: #18202b;
-  --surface-3: #202a37;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --text: #e9edf2;
-  --text-dim: #8d99a8;
-  --text-faint: #5c6878;
-  --gold: #d8a74e;
-  --gold-soft: rgba(216, 167, 78, 0.16);
-  --radiant: #63c174;
-  --dire: #d9604a;
-  --good: #5cc77f;
-  --syn: #5eaeea;
-  --bad: #e5675c;
-  --risk: #eb9d4c;
-  --meta: #d8a74e;
-  --me: #ad9ff0;
-  --radius: 10px;
+  --bg: #141415;
+  --surface: #1b1b1d;
+  --raised: #242426;
+  --surface-2: var(--raised);
+  --surface-3: #303033;
+  --line: #333335;
+  --line-strong: #49494e;
+  --text: #ebebed;
+  --muted: #a1a1a8;
+  --text-dim: #b4b4bb;
+  --text-faint: #92929b;
+  --accent: #a9c7ff;
+  --gold: #e6c18b;
+  --gold-soft: rgba(230, 193, 139, 0.1);
+  --radiant: #81d4a3;
+  --dire: #f89089;
+  --good: #77d49e;
+  --syn: #87bcfa;
+  --bad: #ff8c86;
+  --risk: #f1b37a;
+  --meta: var(--gold);
+  --me: #c2b5f5;
+  --radius: 6px;
   --ov-fill: rgba(10, 13, 18, 0.95);   /* 叠加层底色，页面按设置覆盖（view.js applyOverlayStyle） */
-  --font: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-  --num: "Segoe UI", "Bahnschrift", system-ui, sans-serif;
+  --font: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --num: "Segoe UI", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -33,12 +37,9 @@ img { display: block; }
 /* ---------------- 叠加层卡片 ---------------- */
 .ov {
   width: 100%;
-  background:
-    linear-gradient(180deg, rgba(216, 167, 78, 0.07), transparent 120px),
-    var(--ov-fill);
+  background: var(--ov-fill);
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
   padding: 12px 12px 10px;
   overflow: hidden;
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -55,14 +56,15 @@ img { display: block; }
   .brief-body { columns: 3; }
 }
 
-.ov-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ov-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.ov-head:has(.ov-rate) .ov-brand { display: none; }
 .ov-pos {
   font-weight: 700; font-size: 15px; letter-spacing: 0.5px;
   color: var(--gold);
 }
 .ov-side {
-  font-size: 12px; padding: 2px 8px; border-radius: 999px;
-  border: 1px solid currentColor; line-height: 16px;
+  font-size: 12px; padding: 2px 7px; border-radius: 4px;
+  line-height: 16px;
 }
 .side-radiant { color: var(--radiant); background: rgba(99, 193, 116, 0.1); }
 .side-dire { color: var(--dire); background: rgba(217, 96, 74, 0.1); }
@@ -85,7 +87,6 @@ img { display: block; }
 /* 已选阵容的胜率（advisor.draft_rate），放在右上角「选人助手」前面 */
 .ov-rate { margin-left: auto; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
 .ov-rate b { font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; color: var(--gold); }
-.ov-rate + .ov-brand { margin-left: 0; }
 
 /* 双方已选 */
 .ov-lineups { display: grid; gap: 6px; margin-bottom: 10px; }
@@ -234,7 +235,7 @@ img { display: block; }
 }
 .team-fold:hover { color: var(--gold); border-color: var(--gold); }
 .team-row em ~ .team-fold { margin-left: 4px; }
-.team-pick { display: flex; align-items: center; gap: 3px; }
+.team-pick { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .team-pick b { font: 600 11px/1 var(--num); color: var(--text-dim); }
 .team-pick.is-unfamiliar .face-sm { opacity: 0.55; }
 .team-pick i { font-style: normal; font-size: 10px; color: var(--bad); white-space: nowrap; }
@@ -267,11 +268,16 @@ img { display: block; }
   background: none; color: var(--text-dim); font: 11px/1.7 var(--font); letter-spacing: 0; white-space: nowrap; cursor: pointer;
 }
 .group-fold:hover { color: var(--gold); border-color: var(--gold); }
-.pick-minis { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.pick-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 4px; }
 .pick-mini {
-  display: flex; align-items: center; gap: 5px; padding: 3px 7px 3px 3px; cursor: pointer;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 6px; padding: 4px 6px 4px 4px; cursor: pointer;
   border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.035);
 }
+.pick-mini .face, .pick-mini .mini-skip { grid-row: 1 / 3; }
+.pick-mini .mini-skip { grid-column: 3; }
+.pick-mini .pick-grades { grid-column: 2; grid-row: 2; }
+.pick-mini b::after { content: "%"; font-size: 10px; font-weight: 400; }
+.pick-mini:not(:has(.pick-grades)) b { grid-row: 1 / 3; text-align: center; }
 .pick-mini:hover { border-color: var(--line-strong); background-color: rgba(255, 255, 255, 0.07); }
 .pick-mini.is-top { border-color: rgba(216, 167, 78, 0.45); background: var(--gold-soft); }
 .pick-mini b { font: 600 13px/1 var(--num); font-variant-numeric: tabular-nums; color: var(--text); }
@@ -286,7 +292,7 @@ img { display: block; }
 .pick:nth-child(4) { animation-delay: 0.08s; }
 .pick:nth-child(5) { animation-delay: 0.12s; }
 .pick-top {
-  background: linear-gradient(90deg, var(--gold-soft), rgba(255, 255, 255, 0.03) 70%);
+  background: var(--gold-soft);
   border-color: rgba(216, 167, 78, 0.45);
 }
 .pick-art {
@@ -296,7 +302,7 @@ img { display: block; }
 .pick-art img { width: 100%; height: 100%; object-fit: cover; }
 .pick-top .pick-art { box-shadow: 0 0 0 1px rgba(216, 167, 78, 0.6); }
 .pick-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.pick-head { display: flex; align-items: baseline; gap: 8px; }
+.pick-head { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
 .pick-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-wr {
   margin-left: auto; font-family: var(--num); font-variant-numeric: tabular-nums;
@@ -340,11 +346,10 @@ img { display: block; }
 .ov-skipped button:hover { color: var(--text); border-color: var(--gold); }
 .ov-countered em { font-style: normal; color: var(--bad); }
 /* 「针对这局」卡片：胜率前面分开写克制（绿）、配合（蓝），负数红 */
-.pick-situs { margin-left: auto; display: flex; gap: 4px; }
-.pick-situs + .pick-wr { margin-left: 0; }
+.pick-situs { order: 1; flex-basis: 100%; display: flex; gap: 4px; }
 /* 克制等级 S~F（advisor.grade_view）：胜率前面一个小方块；S/A 绿、B/C 灰、D/F 红 */
 .pick-grades { margin-left: auto; align-self: center; display: flex; gap: 3px; }
-.pick-situs + .pick-grades, .pick-grades + .pick-wr { margin-left: 0; }
+.pick-grades + .pick-wr { margin-left: 0; }
 .pick-grades.is-small { margin-left: 0; gap: 2px; }
 .pick-grade {
   min-width: 20px; padding: 2px 4px; border-radius: 4px; text-align: center; white-space: nowrap;
@@ -363,12 +368,12 @@ img { display: block; }
 .situ-syn { color: var(--syn); background: rgba(94, 174, 234, 0.14); }
 .pick-situ.is-neg { color: var(--bad); background: rgba(229, 103, 92, 0.14); }
 .pick-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
-.pick-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #8a6a2c, var(--gold)); }
+.pick-bar i { display: block; height: 100%; border-radius: 2px; background: var(--gold); }
 .pick-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .pick[data-id] { cursor: pointer; }
 .pick[data-id]:hover { background-color: rgba(255, 255, 255, 0.04); }
 /* 对位克制：每个已选敌人一格（小头像 + 胜率差） */
-.pick-vs { display: flex; align-items: flex-end; gap: 4px; }
+.pick-vs { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
 .pick-vs-label { font-size: 10px; color: var(--text-faint); margin-right: 2px; align-self: center; }
 .vs { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 38px; }
 .face-xs { width: 36px; height: 20px; border-radius: 3px; box-shadow: inset 0 -2px 0 var(--dire); }
@@ -385,7 +390,8 @@ img { display: block; }
 .face-xs.face-ally { box-shadow: inset 0 -2px 0 var(--radiant); }   /* 配合那行是队友：底边用我方颜色 */
 .pick-why { display: flex; flex-direction: column; gap: 1px; }
 /* 胜率怎么来的：自身（整体 · 位置 · 局数少）＋克制＋配合＝最终 */
-.pick-calc.is-compact { display: inline-flex; flex-wrap: nowrap; white-space: nowrap; }
+.pick-calc.is-compact { display: inline-flex; }
+.pick-calc.is-compact > span { white-space: nowrap; }
 .pick-calc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 11px; line-height: 1.35; color: var(--text-faint); }
 .pick-calc b { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-dim); }
 .pick-calc small { font-size: 10px; }

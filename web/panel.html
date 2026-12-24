@@ -8,8 +8,27 @@
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>Dota 选人助手</div>
+<nav class="sidebar" aria-label="助手导航">
+  <div class="brand" title="Dota 选人助手">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+      <path d="M2 2h13l7 7v13h-6v-4h2v-7l-5-5H6v2H2z"/>
+      <path d="M2 10h4v8h6v-6H8V8h6l2 2v6l-6 6H2z" opacity=".56"/>
+    </svg><span>Dota 助手</span>
+  </div>
+  <button class="nav-link" id="btn-commands" title="快捷操作 (Ctrl+K)" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+    <span>快捷操作</span><kbd>Ctrl K</kbd>
+  </button>
+  <div class="nav-title">对局</div>
+  <a href="#board" class="nav-link" aria-current="page" title="选人面板">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span>选人面板</span>
+  </a>
+  <button class="nav-link" data-act="show_brief" title="本局要点，重复点击翻页">
+    <svg viewBox="0 0 24 24"><path d="M8 4H5v17h14V4h-3M9 10h6m-6 4h4"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+    <span>本局要点</span>
+  </button>
+  <div class="nav-title">工具</div>
   <button class="btn btn-mates" id="btn-mates" title="单独开一个窗口：填好友代码看队友最近的战绩，点一局看那一整局">
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="9" cy="8" r="3.2"/>
@@ -30,84 +49,118 @@
       <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>
     </svg>英雄搭配
   </button>
-  <div class="status" id="status"></div>
+  <button class="nav-link" id="btn-extensions" title="扩展 · 录像解说与可选工具" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 3v7M14 6.5h7"/>
+    </svg><span>扩展</span>
+  </button>
+  <div class="spacer"></div>
+  <button class="nav-link" data-act="shot" title="保存截图">
+    <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span>保存截图</span>
+  </button>
+  <button class="nav-link" data-act="open_logs" title="打开日志文件夹">
+    <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9l3 3-3 3m5 0h3"/></svg><span>打开日志</span>
+  </button>
   <button class="btn btn-upgrade" id="btn-upgrade" hidden title="GitHub 上有新版本，点开看更新内容">
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>
     </svg><span id="btn-upgrade-text">有新版本</span>
   </button>
-  <button class="btn btn-icon" id="btn-settings" title="设置：好友代码、STRATZ token、AI 打法用哪家" aria-label="设置">
+  <button class="nav-link" id="btn-settings" title="设置：账号、AI、游戏目录、版本和热键" aria-label="设置">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-    </svg>
+    </svg><span>设置</span>
   </button>
-</header>
+</nav>
 
+<main class="main">
+  <section class="workspace" aria-label="选人面板">
+    <header class="pane-head">
+      <button id="btn-sidebar" class="btn btn-icon" aria-label="切换侧栏" title="切换侧栏">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <h1>选人面板</h1>
+      <div id="status" class="status"></div>
+    </header>
+    <div class="board" id="board" tabindex="-1">
 <section class="toolbar">
-  <div class="field">
-    <span class="field-label">位置</span>
-    <div class="seg" id="seg-position">
-      <button data-v="1">1 一号位</button><button data-v="2">2 中单</button><button data-v="3">3 三号位</button><button data-v="4">4 四号位</button><button data-v="5">5 五号位</button>
+  <div class="field field-position">
+    <span class="field-label">我的位置</span>
+    <div class="seg" id="seg-position" role="group" aria-label="我的位置">
+      <button data-v="1"><b>1</b> 核心</button><button data-v="2"><b>2</b> 中单</button><button data-v="3"><b>3</b> 劣势路</button><button data-v="4"><b>4</b> 辅助</button><button data-v="5"><b>5</b> 硬辅助</button>
     </div>
   </div>
   <div class="field">
-    <span class="field-label">阵营</span>
-    <div class="seg" id="seg-side">
-      <button data-v="auto">自动（GSI）</button><button data-v="radiant">天辉</button><button data-v="dire">夜魇</button>
+    <span class="field-label">我的阵营</span>
+    <div class="seg" id="seg-side" role="group" aria-label="我的阵营">
+      <button data-v="auto" title="根据 GSI 自动判断">自动</button><button data-v="radiant">天辉</button><button data-v="dire">夜魇</button>
     </div>
   </div>
   <div class="field">
-    <span class="field-label">输入</span>
-    <div class="seg" id="seg-mode">
+    <span class="field-label">输入方式</span>
+    <div class="seg" id="seg-mode" role="group" aria-label="输入方式">
       <button data-v="auto">自动识别</button><button data-v="manual">手动输入</button>
     </div>
   </div>
-  <div class="field field-toggles">
-    <label class="switch" hidden><input type="checkbox" id="opt-voice"><i></i>语音</label>
-    <label class="switch" title="GSI 没装好、一直没连上时，Dota 开着就按间隔截屏识别（这次开助手 GSI 连上过就不用；Dota 没开不识别）"><input type="checkbox" id="opt-scan"><i></i>无 GSI 也识别</label>
-  </div>
 </section>
 
-<main class="main">
-  <section class="card board">
-    <div class="card-head">
-      <h2>当前局面</h2>
-      <span class="card-hint">识别和手动输入都写进这里；输错的名字会标红。输入框里打中文名、英文名或简称都行</span>
+    <div class="section-head">
+      <h2>当前阵容</h2>
+      <span class="card-hint">输入中文名、英文名或简称</span>
+      <button class="btn btn-ghost" data-act="clear" title="清空双方阵容和禁用">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></svg>清空
+      </button>
     </div>
     <div class="team" data-side="radiant">
-      <div class="team-label"><span class="team-name">天辉</span><span class="team-tag"></span></div>
+      <div class="draft-label">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/></svg>
+        <span class="team-name">天辉</span><span class="team-tag"></span><span class="team-count"></span>
+      </div>
       <div class="slots"></div>
     </div>
     <div class="team" data-side="dire">
-      <div class="team-label"><span class="team-name">夜魇</span><span class="team-tag"></span></div>
+      <div class="draft-label">
+        <svg viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 8.9 8.9 0 1 0 20.5 14Z"/><path d="M17 3v6m-3-3h6"/></svg>
+        <span class="team-name">夜魇</span><span class="team-tag"></span><span class="team-count"></span>
+      </div>
       <div class="slots"></div>
     </div>
     <label class="bans">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>
       <span class="bans-label">禁用</span>
-      <input id="bans" type="text" placeholder="逗号分隔，可以留空；识别到的禁用会自动加上" autocomplete="off" spellcheck="false">
+      <input id="bans" type="text" placeholder="输入禁用英雄，用逗号分隔" autocomplete="off" spellcheck="false">
     </label>
     <div class="actions">
-      <button class="btn btn-primary" data-act="refresh">按格子重新推荐</button>
-      <button class="btn" data-act="rescan">立即识别</button>
+      <button class="btn btn-primary" data-act="refresh" title="按当前阵容重新推荐">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>重新推荐
+      </button>
+      <button class="btn" data-act="rescan">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5m0-3h16"/></svg>立即识别
+      </button>
       <button class="btn" data-act="learn" title="按格子里的名字，把这次识别到的头像存成模板，以后认得更准">记住这次识别</button>
-      <button class="btn" data-act="shot">保存截图</button>
-      <span class="spacer"></span>
-      <button class="btn btn-ghost" data-act="open_logs" title="出问题时把最新的 .log 文件发给开发者">打开日志</button>
-      <button class="btn btn-ghost" data-act="clear">清空</button>
+    </div>
+    <div class="scan-options">
+      <label class="switch" hidden><input type="checkbox" id="opt-voice"><i></i>语音</label>
+      <label class="switch" title="GSI 一直没连上时，Dota 开着就按间隔截屏识别"><input type="checkbox" id="opt-scan"><i></i>无 GSI 也识别</label>
+      <span id="last-scan"></span>
+    </div>
     </div>
   </section>
 
-  <aside class="card preview">
-    <div class="card-head">
-      <h2>叠加层</h2>
-      <button class="btn btn-small" data-act="show_brief" title="选完人弹对线期那页，号角响后收起；10 / 30 分钟再弹中期 / 后期。关掉以后点这里或按热键再看，再按翻页">本局要点</button>
+  <aside class="preview">
+    <div class="pane-head">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+      <h2>叠加层预览</h2>
+      <button class="btn btn-ghost" id="btn-picks" hidden>跳到推荐 ↓</button>
       <button class="btn btn-small" data-act="toggle_overlay" id="btn-toggle"></button>
     </div>
     <div class="preview-stage">
       <div class="ov" id="preview"><div class="ov-empty">等待助手…</div></div>
     </div>
-    <div class="ov-style" title="游戏里的叠加层跟着马上变，松手后存进 config.toml">
+    <details id="overlay-options">
+      <summary><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>叠加层设置<span>外观、计时与出装</span></summary>
+      <div class="ov-style" title="游戏里的叠加层跟着马上变，松手后存进 config.toml">
       <label class="ov-style-row"><span>不透明度</span>
         <input type="range" id="ov-opacity" min="0.3" max="1" step="0.05"><b id="ov-opacity-val"></b>
       </label>
@@ -124,17 +177,42 @@
         <span>出装竖条</span>
         <label class="switch"><input type="checkbox" id="opt-item_bar"><i></i>屏幕右边</label>
       </div>
-    </div>
+      </div>
+    </details>
   </aside>
 </main>
 
-<footer class="footer" id="footer"></footer>
+<footer class="footer">
+  <span id="footer" role="status">正在连接助手…</span>
+  <div id="shortcuts"></div>
+</footer>
+
+<dialog class="dlg" id="commands" aria-label="快捷操作">
+  <label><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+    <input id="command-search" type="text" autocomplete="off" placeholder="搜索操作或英雄…" aria-label="搜索操作或英雄" autofocus><kbd>Esc</kbd>
+  </label>
+  <div id="command-list"></div>
+</dialog>
+
+<dialog class="dlg" id="extensions" aria-labelledby="extensions-title">
+  <form method="dialog">
+    <header class="dlg-head">
+      <h2 id="extensions-title">扩展</h2>
+      <p class="dlg-sub">按需安装，也可以使用已有程序。选人和局内提醒无需安装扩展。</p>
+    </header>
+    <div class="dlg-body" id="extension-list"></div>
+    <footer class="dlg-actions">
+      <span id="extension-message" role="status"></span>
+      <button class="btn" autofocus>关闭</button>
+    </footer>
+  </form>
+</dialog>
 
 <dialog class="dlg" id="settings">
   <form method="dialog" id="settings-form" autocomplete="off">
     <header class="dlg-head">
       <h2>设置</h2>
-      <p class="dlg-note">保存在助手目录的 config.toml 里，只在这台电脑上用。密钥框留空 = 不改原来的，只输一个空格 = 清掉。</p>
+      <p class="dlg-note">设置仅保存在本机 config.toml。密钥留空表示保留，输入一个空格可清除。</p>
     </header>
 
     <div class="dlg-body">
@@ -205,11 +283,12 @@
           <div><h3>热键</h3><p class="dlg-sub">游戏里随时按；保存后马上生效</p></div>
         </div>
         <div class="hk-grid" id="hotkeys"></div>
-        <p class="row-hint hk-hint">和 Dota 里自己绑的键撞了就换一个。注册失败的键会在顶栏标红。</p>
+        <p class="row-hint hk-hint">和 Dota 里自己绑的键撞了就换一个。注册失败的键会在底栏标红。</p>
       </section>
     </div>
 
     <footer class="dlg-actions">
+      <span role="alert" id="settings-error"></span>
       <button type="button" class="btn btn-ghost" value="cancel" id="settings-cancel">取消</button>
       <button type="submit" class="btn btn-primary" value="save">保存</button>
     </footer>
@@ -234,7 +313,7 @@
       </section>
     </div>
     <footer class="dlg-actions">
-      <button type="button" class="btn btn-ghost" id="upgrade-later" title="这个版本不再自己弹出来；想更新时点顶栏「有新版本」">以后再说</button>
+      <button type="button" class="btn btn-ghost" id="upgrade-later" title="这个版本不再自己弹出来；想更新时点侧栏「有新版本」">以后再说</button>
       <button type="button" class="btn btn-primary" id="upgrade-go">更新并重启</button>
     </footer>
   </form>

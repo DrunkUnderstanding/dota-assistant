@@ -58,9 +58,11 @@ class HeroDB:
             for k in (h.name_cn, h.name_en, h.key, h.key.replace("_", " ")):
                 self._lookup[_norm(k)] = h.id
         en = {_norm(h.name_en): h.id for h in heroes}
+        self.aliases: dict[int, list[str]] = {h.id: [] for h in heroes}
         for alias, name_en in ALIASES.items():
-            if _norm(name_en) in en:
-                self._lookup.setdefault(_norm(alias), en[_norm(name_en)])
+            hid = en.get(_norm(name_en))
+            if hid is not None and self._lookup.setdefault(_norm(alias), hid) == hid:
+                self.aliases[hid].append(alias)
 
     def __iter__(self):
         return iter(self.by_id.values())

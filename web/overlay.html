@@ -12,10 +12,10 @@
   body { padding: 2px; }
   /* ?preview=1：在浏览器里预览时垫一张像游戏画面的背景，方便看透明效果 */
   body.preview {
-    height: auto; min-height: 100vh; padding: 40px;
+    height: auto; min-height: 100vh; padding: clamp(2px, 50vw - 210px, 40px);
     background: radial-gradient(circle at 30% 20%, #3b4a3a, #1b2418 45%, #0d110c) no-repeat, #0d110c;   /* 卡片比窗口高时下面接着暗色，不重复渐变 */
   }
-  body.preview .ov-wrap { width: 420px; }
+  body.preview .ov-wrap { width: min(420px, 100%); }
   /* 预览时页面要能上下滚（叠加层窗口本身不滚，所以上面 html / body 都是 overflow: hidden） */
   html:has(body.preview) { height: auto; overflow: auto; background: #0d110c; }
   body.preview { overflow: visible; }

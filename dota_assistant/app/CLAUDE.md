@@ -13,6 +13,7 @@
 | 文件 | 管什么 |
 |---|---|
 | `live/` | 实时主控 `Live`（类本体 + 六个 mixin + consts），见 [live/CLAUDE.md](live/CLAUDE.md) |
+| `commentary.py` | `/api/commentary` 的赛后解说标记，按比赛汇总已有对线和死亡记录，不返回原始推送（第 107 节） |
 | `webui.py` | 本机 HTTP 服务 `WebServer`（只听 127.0.0.1 随机端口）+ 启动 Electron（`find_electron` / `electron_command`），Electron 输出转进日志（`_pipe_electron`）；`overlay_config`；`serve` / `run` |
 | `start.py` | 一键启动（双击「启动助手.bat」→ `start` 命令）：清 `_update/` → 补 `config.toml` → 装 Electron → 写 GSI 配置 → 导出本地网格头像 → 开面板；`webui.run` 在后台跑 `refresh_data`，核对补丁、英雄和知识库，按需更新后通过 `Live.submit` 切换数据；`no_key_note` 提示缺 token / AI |
 | `demo.py` | 演示：按真实对局（`DEMO_MATCH` 9054096051）逐个选人，再当「假 Dota」把录像按 GSI 格式推给本地端口（`gsi_frames` / `run`） |

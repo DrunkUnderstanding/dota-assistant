@@ -4,11 +4,14 @@ import { getJSON } from './api.js';
 import { esc, portrait } from './view.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
+const sourceNote = $('#footer').textContent;
 
 let mates = [];
-const pending = new Set();        // 正在查的好友代码
+const pending = new Set();        // 正在查的好友代码、Steam ID 或个人页链接
 const autoTried = new Set();      // 自动重查过的（旧版数据），一个人只自动查一次
 const matchCache = new Map();     // 比赛编号 → 整局数据（打完的比赛不会变）
+let latestQuery = 0;             // 旧请求可以更新历史，不能把人带回已经离开的页面
+let fromOverview = false;
 
 // ---------- 小工具 ----------
 
@@ -52,18 +55,21 @@ STRATZ 判他这局打 ${s.pos} 号位` : '');
 }
 const szHead = (on) => (on ? `<th title="${STRATZ_TIP}">STRATZ</th>` : '');
 
-const kda = ([k, d, a]) => `<span class="mt-kda"><b>${k}</b>/<b class="mt-d">${d}</b>/<b>${a}</b></span>`;
+const kda = ([k, d, a]) => `<span class="mt-kda"><b>${k ?? '-'}</b> / <b class="mt-d">${d ?? '-'}</b> / <b>${a ?? '-'}</b></span>`;
+const relativeTime = (t) => `<time data-time="${t}" title="${when(t)}">${ago(t)}</time>`;
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function showMessage(text, error = false) {
   const f = $('#footer');
   f.textContent = text;
+  f.title = text;
   f.classList.toggle('is-error', error);
 }
 
 // ---------- 地址栏 ----------
 
-function route() {
-  const q = new URLSearchParams(location.hash.slice(1));
+function route(hash = location.hash) {
+  const q = new URLSearchParams(hash.slice(1));
   return { p: Number(q.get('p')) || null, m: q.get('m') || null };
 }
 
@@ -86,41 +92,62 @@ async function op(body) {
 
 async function query(code, force = false) {
   const guess = Number(String(code).trim());
-  if (guess) pending.add(guess);
-  render();
+  const key = guess || String(code).trim();
+  if (pending.has(key)) return;
+  const request = ++latestQuery;
+  pending.add(key);
+  paintPeople();
+  const refresh = $('[data-refresh]');
+  if (refresh && Number(refresh.dataset.refresh) === guess) {
+    refresh.disabled = true;
+    refresh.textContent = '查询中…';
+  }
   showMessage(`正在查 ${code} …`);
   const res = await op({ op: 'query', code, force });
-  if (guess) pending.delete(guess);
+  pending.delete(key);
   if (res.mates) mates = res.mates;
-  showMessage(res.message || (res.ok ? '查好了' : '没查到'), !res.ok);
-  if (res.account_id) go(res.account_id);
-  render();
+  if (request === latestQuery) {
+    showMessage(res.message || (res.ok ? '查询完成' : '没查到'), !res.ok);
+    if (res.account_id && mates.some((m) => m.account_id === res.account_id)) go(res.account_id);
+  }
+  if (!route().m && route().p === (res.account_id || guess)) render();
+  else paintPeople();
+  return res.ok;
 }
 
 // ---------- 左边：查过的人 ----------
 
 function paintPeople() {
   const cur = route().p;
+  $('#count').textContent = `${mates.length} / 8`;
   $('#people').innerHTML = mates.length ? mates.map((m) => {
     const w = m.matches?.filter((x) => x.win).length ?? 0;
     const sub = pending.has(m.account_id) ? '查询中…'
       : m.error && !m.loaded ? esc(m.error)
         : m.private ? '没公开比赛数据'
           : m.loaded ? `${esc(m.rank)} · 近 ${m.matches.length} 局 ${w} 胜` : '';
+    const name = esc(m.name || `好友代码 ${m.account_id}`);
     return `<div class="mt-person ${m.account_id === cur ? 'on' : ''}" data-p="${m.account_id}">
-      <div class="mt-person-text"><b>${esc(m.name || `好友代码 ${m.account_id}`)}</b><small>${sub}</small></div>
-      <button class="mt-x" data-remove="${m.account_id}" title="不再记这个人">×</button></div>`;
-  }).join('') : '<div class="mt-faint">还没查过谁。好友代码在 Steam 好友列表「添加好友」那页、或者他的 Dota 个人资料里能看到</div>';
+      <button class="mt-person-text" aria-current="${m.account_id === cur}" title="${name} · ${m.account_id}"><b>${name}</b><small title="${sub}">${sub}</small></button>
+      <button class="mt-x" data-remove="${m.account_id}" title="从历史中移除" aria-label="移除 ${name}">${icon('m6 6 12 12M18 6 6 18')}</button></div>`;
+  }).join('') : '<div class="mt-faint">暂无查询记录。可在 Steam「添加好友」或 Dota 个人资料里找到好友代码。</div>';
 }
 
 $('#people').addEventListener('click', async (e) => {
   const x = e.target.closest('[data-remove]');
   if (x) {
     const id = Number(x.dataset.remove);
+    x.disabled = true;
     const res = await op({ op: 'remove', account_id: id });
+    if (!res.ok) {
+      x.disabled = false;
+      showMessage(res.message || '移除失败，请重试', true);
+      return;
+    }
     if (res.mates) mates = res.mates;
     if (route().p === id) go(mates[0]?.account_id);
-    render();
+    paintPeople();
+    showMessage('已从查询历史移除');
     return;
   }
   const row = e.target.closest('[data-p]');
@@ -130,18 +157,20 @@ $('#people').addEventListener('click', async (e) => {
 // ---------- 右边：一个人的简况 + 最近的局 ----------
 
 function overview(m) {
-  if (!m) return '<div class="mt-blank">在上面填好友代码查一个人</div>';
+  if (!m) return `<div class="mt-blank"><strong>查询队友的公开战绩</strong>
+    按 / 输入好友代码或 Steam ID，回车查询。<br>也可以粘贴 OpenDota、STRATZ 或 Dotabuff 个人页链接。</div>`;
   const busy = pending.has(m.account_id);
-  const refresh = `<button class="btn btn-small" data-refresh="${m.account_id}" ${busy ? 'disabled' : ''}>${busy ? '查询中…' : '刷新'}</button>`;
+  const refresh = `<button class="btn btn-small" data-refresh="${m.account_id}" ${busy ? 'disabled' : ''}>
+    ${busy ? '查询中…' : `${icon('M20 10a8 8 0 1 0-1 6M20 4v6h-6')}刷新`}</button>`;
   const name = esc(m.name || `好友代码 ${m.account_id}`);
   if (!m.loaded) {
     return `<div class="card"><div class="mt-head"><h1>${name}</h1><span class="spacer"></span>${refresh}</div>
-      ${m.error ? `<div class="mt-err">${esc(m.error)}</div>` : '<div class="mt-faint">正在查…</div>'}</div>`;
+      ${m.error ? `<div class="mt-err">${esc(m.error)}</div>` : `<div class="mt-faint">${busy ? '正在查…' : '暂无战绩，点击刷新重试'}</div>`}</div>`;
   }
   const withMe = m.with_me?.[0]
     ? `<span class="mt-tag" title="OpenDota 记录里你们在同一边的全部对局">和你一起 ${m.with_me[0]} 局 · ${rate(m.with_me[1], m.with_me[0])}</span>` : '';
   const head = `<div class="mt-head"><h1 title="好友代码 ${m.account_id}">${name}</h1><span class="mt-rank">${esc(m.rank)}</span>${withMe}
-    <span class="spacer"></span><span class="mt-faint" title="数据是这时候查的">${ago(m.fetched_at)}查的</span>${refresh}</div>
+    <span class="spacer"></span><span class="mt-faint">${relativeTime(m.fetched_at)}更新</span>${refresh}</div>
     ${m.error ? `<div class="mt-err">刷新没成功，下面是上次的数据：${esc(m.error)}</div>` : ''}`;
   if (m.private) {
     return `<div class="card">${head}<div class="mt-faint">查不到比赛记录：对方没在游戏里公开比赛数据，或者还没打过</div></div>`;
@@ -166,8 +195,8 @@ function overview(m) {
     <div class="mt-line"><span class="mt-label" title="最近 ${m.positions_sample || 100} 局天梯（STRATZ），其中 ${posGames} 局分出了位置">位置</span><div class="mt-poss">${pos}</div></div>`;
   const sz = m.matches.some((x) => x.stratz);   // 一局都没有就不出这一列（没填 token / STRATZ 都没解析）
   const rows = m.matches.map((x) => `
-    <tr class="mt-row ${x.win ? 'is-win' : 'is-lose'}" data-m="${x.match_id}" title="点开看这一整局">
-      <td><div class="mt-herocell"><img src="${portrait(x.hero_id)}" alt="" onerror="this.remove()"><span>${esc(x.name)}</span></div></td>
+    <tr class="mt-row ${x.win ? 'is-win' : 'is-lose'}" ${x.match_id ? `data-m="${x.match_id}" title="点开看这一整局"` : 'title="缺少比赛编号，请刷新战绩"'}>
+      <td><a class="mt-herocell" ${x.match_id ? `href="#p=${m.account_id}&m=${x.match_id}"` : ''}><img src="${portrait(x.hero_id)}" alt="" onerror="this.remove()"><span>${esc(x.name)}</span></a></td>
       <td class="mt-res">${x.win ? '胜' : '负'}${x.abandon ? '<small title="这局他中途离开了">离开</small>' : ''}</td>
       <td>${kda(x.kda)}</td>
       <td>${perf(x.perf)}</td>${sz ? `<td>${stratz(x.stratz)}</td>` : ''}
@@ -177,11 +206,11 @@ function overview(m) {
       <td class="mt-numcell">${x.level ?? '-'}</td>
       <td class="mt-numcell">${dur(x.duration)}</td>
       <td class="mt-mode" title="${esc(x.mode)}">${esc(x.mode_short || x.mode)}${x.party > 1 ? ` <small>组 ${x.party} 人</small>` : ''}</td>
-      <td class="mt-faint" title="${when(x.t)}">${ago(x.t)}</td>
+      <td class="mt-faint">${relativeTime(x.t)}</td>
     </tr>`).join('');
   return `<div class="card">${head}${stats}</div>
     <div class="card mt-matches">
-      <div class="card-head"><h2>最近 ${n} 局</h2><span class="card-hint">点一局看那一整局 10 个人的数据；表现分是和同英雄所有对局比（0~100，50 = 一般），悬停看每一项</span></div>
+      <div class="card-head"><h2>最近 ${n} 局</h2><span class="card-hint">点击对局查看全部玩家 · 悬停查看表现分明细（同英雄对比，0–100 分，50 分为一般）</span></div>
       <table class="mt-table"><thead><tr><th>英雄</th><th>结果</th><th>击杀 / 死亡 / 助攻</th><th>表现</th>${szHead(sz)}<th>正 / 反补</th><th>经济 / 经验每分</th>
         <th>英雄伤害</th><th>等级</th><th>时长</th><th>模式</th><th>时间</th></tr></thead><tbody>${rows}</tbody></table>
     </div>`;
@@ -194,18 +223,20 @@ function itemIcon(it, cls = '') {
   return `<span class="mt-item ${cls}" title="${esc(it.name)}"><img src="/items/${encodeURIComponent(it.key)}.png" alt="${esc(it.name)}" onerror="this.replaceWith(document.createTextNode(this.alt.slice(0, 2)))"></span>`;
 }
 
-function playerRow(p, sz) {
-  const tags = (p.me ? '<span class="mt-you">你</span>' : '') + (p.focus && !p.me ? '<span class="mt-you is-focus">他</span>' : '')
+function playerRow(p, sz, focusId) {
+  // 同一局可从不同玩家进入，按当前锚点重新标出关注对象。
+  const focus = p.account_id != null && p.account_id === focusId;
+  const tags = (p.me ? '<span class="mt-you">你</span>' : '') + (focus && !p.me ? '<span class="mt-you is-focus">他</span>' : '')
     + (p.party ? `<span class="mt-party mt-party-${p.party % 4}" title="组队 ${p.party}（同一个颜色是一起排的）"></span>` : '')
     + (p.abandon ? '<span class="mt-faint" title="中途离开了">离开</span>' : '');
   const name = p.account_id
-    ? `<a class="mt-name" data-query="${p.account_id}" title="查他的战绩">${esc(p.name)}</a>`
+    ? `<button class="mt-name" data-query="${p.account_id}" title="查询 ${esc(p.name)} 的战绩">${esc(p.name)}</button>`
     : `<span class="mt-name mt-faint" title="没公开比赛数据">${esc(p.name)}</span>`;
   const items = p.items.map((it) => itemIcon(it)).join('') + itemIcon(p.neutral, 'mt-neutral')
     + (p.scepter ? '<span class="mt-buff" title="吃了阿哈利姆神杖">杖</span>' : '')
     + (p.shard ? '<span class="mt-buff" title="有阿哈利姆魔晶">晶</span>' : '');
   const back = p.backpack.length ? `<div class="mt-backpack" title="背包">${p.backpack.map((it) => itemIcon(it, 'mt-small')).join('')}</div>` : '';
-  return `<tr class="${p.focus ? 'is-focus' : ''} ${p.me ? 'is-me' : ''}">
+  return `<tr class="${focus ? 'is-focus' : ''} ${p.me ? 'is-me' : ''}">
     <td><div class="mt-playercell"><img src="${portrait(p.hero_id)}" alt="" title="${esc(p.hero)}" onerror="this.remove()">
       <div><div class="mt-pname">${name}${tags}</div><small>${esc(p.hero)}${p.stratz?.pos ? ` · ${p.stratz.pos} 号位` : ''}${p.rank ? ` · ${esc(p.rank)}` : ''}</small></div></div></td>
     <td class="mt-numcell">${p.level ?? '-'}</td>
@@ -220,20 +251,20 @@ function playerRow(p, sz) {
   </tr>`;
 }
 
-function teamTable(side, players, won, sz) {
+function teamTable(side, players, won, sz, focusId) {
   const label = side === 'radiant' ? '天辉' : '夜魇';
   return `<div class="mt-team mt-team-${side}">
     <div class="mt-team-head"><b>${label}</b>${won ? '<span class="mt-won">胜利</span>' : ''}</div>
     <table class="mt-table mt-table-match"><thead><tr><th>玩家</th><th>等级</th><th>击杀 / 死亡 / 助攻</th><th>表现</th>${szHead(sz)}<th>正 / 反补</th>
       <th>经济 / 经验每分</th><th>英雄伤害</th><th>建筑伤害 / 治疗</th><th>净资产</th><th>装备</th></tr></thead>
-      <tbody>${players.map((p) => playerRow(p, sz)).join('')}</tbody></table></div>`;
+      <tbody>${players.map((p) => playerRow(p, sz, focusId)).join('')}</tbody></table></div>`;
 }
 
 function matchView(p, mid, data) {
   const who = mates.find((x) => x.account_id === p);
-  const back = `<button class="btn btn-small" data-back="${p || ''}">← 返回${who ? ` ${esc(who.name)} 的战绩` : ''}</button>`;
+  const back = `<button class="btn btn-small" data-back="${p || ''}">${icon('M20 12H4m7-7-7 7 7 7')}<span>返回${who?.name ? ` ${esc(who.name)} 的战绩` : '战绩'}</span></button>`;
   if (!data) return `<div class="card"><div class="mt-head">${back}<span class="spacer"></span></div><div class="mt-faint">正在拉比赛 ${esc(mid)} …</div></div>`;
-  if (data.error) return `<div class="card"><div class="mt-head">${back}</div><div class="mt-err">${esc(data.error)}</div></div>`;
+  if (data.error) return `<div class="card"><div class="mt-head">${back}<button class="btn btn-small" data-retry>重试</button></div><div class="mt-err">${esc(data.error)}</div></div>`;
   const m = data;
   const sz = [...m.teams.radiant, ...m.teams.dire].some((x) => x.stratz);
   return `<div class="card">
@@ -246,8 +277,8 @@ function matchView(p, mid, data) {
       <div class="mt-faint mt-center">表现分是和同英雄所有对局比（0~100，50 = 一般），悬停看每一项；点名字查那个人的战绩；同色小圆点是一起排的</div>
       ${m.stratz_note ? `<div class="mt-faint mt-center">${esc(m.stratz_note)}</div>` : ''}
     </div>
-    ${teamTable('radiant', m.teams.radiant, m.radiant_win, sz)}
-    ${teamTable('dire', m.teams.dire, !m.radiant_win, sz)}`;
+    ${teamTable('radiant', m.teams.radiant, m.radiant_win, sz, p)}
+    ${teamTable('dire', m.teams.dire, !m.radiant_win, sz, p)}`;
 }
 
 async function loadMatch(mid, p) {
@@ -255,7 +286,7 @@ async function loadMatch(mid, p) {
   matchCache.set(mid, null);
   try {
     const res = await getJSON(`/api/match/${mid}${p ? `?p=${p}` : ''}`);
-    matchCache.set(mid, res.ok ? res.match : { error: res.message });
+    matchCache.set(mid, res.ok ? res.match : { error: res.message || '暂时无法读取比赛' });
   } catch (e) {
     matchCache.set(mid, { error: `连不上助手：${e.message}` });
   }
@@ -265,14 +296,16 @@ async function loadMatch(mid, p) {
 
 $('#view').addEventListener('click', (e) => {
   const t = e.target;
+  if (t.closest('[data-retry]')) return render();
+  if (t.closest('[data-init]')) return init();
   const r = t.closest('[data-refresh]');
   if (r) return query(r.dataset.refresh, true);
   const b = t.closest('[data-back]');
-  if (b) return history.length > 1 && route().m ? history.back() : go(Number(b.dataset.back) || null);
+  if (b) return fromOverview ? history.back() : go(Number(b.dataset.back) || null);
   const q = t.closest('[data-query]');
   if (q) return query(q.dataset.query);
   const row = t.closest('[data-m]');
-  if (row) go(route().p, row.dataset.m);
+  if (row && !t.closest('a')) go(route().p, row.dataset.m);
 });
 
 // ---------- 画 ----------
@@ -288,28 +321,58 @@ function render() {
     if (data === undefined) loadMatch(m, p);
   } else {
     const who = mates.find((x) => x.account_id === p);
-    view.innerHTML = overview(who || (pending.has(p) ? { account_id: p, loaded: false } : null));
+    const busy = pending.has(p);
+    view.innerHTML = overview(who || (busy ? { account_id: p, loaded: false } : null));
     // 旧版存的数据（没有比赛编号）或者还没查到过：自动查一次
-    if (who && (who.stale || (!who.loaded && !who.error)) && !pending.has(p) && !autoTried.has(p)) {
+    if (who && (who.stale || (!who.loaded && !who.error)) && !busy && !autoTried.has(p)) {
       autoTried.add(p);
       query(String(p), true);
     }
   }
 }
 
-window.addEventListener('hashchange', () => { render(); $('#view').scrollTop = 0; });
-setInterval(render, 60000);   // 「几分钟前」
+window.addEventListener('hashchange', (e) => {
+  const old = route(new URL(e.oldURL).hash);
+  const next = route();
+  fromOverview = !old.m && old.p === next.p && !!next.m;
+  ++latestQuery;
+  if (pending.size) showMessage(sourceNote);
+  render();
+  $('#view').scrollTo(0, 0);
+});
+setInterval(() => {
+  // 只更新时间，保留滚动位置、键盘焦点和选中的文字。
+  document.querySelectorAll('time[data-time]').forEach((el) => { el.textContent = ago(Number(el.dataset.time)); });
+}, 60000);
 
-$('#form').addEventListener('submit', (e) => {
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input')) return;
+  e.preventDefault();
+  $('#code').select();
+});
+
+$('#form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const input = $('#code');
   if (!input.value.trim()) return input.focus();
-  query(input.value);
-  input.value = '';
+  const value = input.value;
+  if (await query(value) && input.value === value) input.value = '';
 });
 
-getJSON('/api/mates').then((res) => {
-  mates = res.mates || [];
-  if (!route().p && mates.length) history.replaceState(null, '', `#p=${mates[0].account_id}`);
-  render();
-}).catch((e) => showMessage(`连不上助手：${e.message}`, true));
+async function init() {
+  const initial = latestQuery;
+  $('#view').innerHTML = '<div class="mt-blank">正在加载查询历史…</div>';
+  try {
+    const res = await getJSON('/api/mates');
+    if (initial !== latestQuery && mates.length) return;
+    if (!res.ok) throw new Error(res.message || '加载失败');
+    mates = res.mates || [];
+    if (!route().p && !route().m && mates.length) history.replaceState(null, '', `#p=${mates[0].account_id}`);
+    render();
+  } catch (e) {
+    if (initial !== latestQuery && mates.length) return;
+    $('#view').innerHTML = `<div class="mt-blank"><strong>查询历史加载失败</strong><span class="mt-err">${esc(e.message)}</span>
+      <br><button class="btn btn-primary" data-init>重试</button></div>`;
+  }
+}
+init();

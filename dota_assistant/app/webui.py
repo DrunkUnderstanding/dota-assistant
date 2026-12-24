@@ -40,6 +40,7 @@ from ..core.config import DATA_DIR, ROOT, Config
 from ..core.log import HTTPServer
 from ..domain import counters, mates
 from ..sources import http
+from . import commentary
 
 log = logging.getLogger(__name__)
 elog = logging.getLogger("dota_assistant.electron")      # Electron 主进程 / 页面的输出
@@ -97,6 +98,11 @@ class WebServer:
                     self._json(200, view)
                 elif path == "/api/config":
                     self._json(200, overlay_config(server.live.cfg, server.live.overlay_pos))
+                elif path == "/api/commentary":
+                    try:
+                        self._json(200, {"matches": commentary.recent()})
+                    except OSError:
+                        self._json(500, {"message": "无法读取本机对局记录，仍可手动添加标记。"})
                 elif path == "/api/mates":
                     self._json(200, {"ok": True, "mates": server.mates.list()})
                 elif m := re.fullmatch(r"/api/match/(\d+)", path):

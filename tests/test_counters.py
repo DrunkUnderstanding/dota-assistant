@@ -51,6 +51,8 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual((ix["patch"], ix["kb_patch"], ix["rank"], ix["matches"], ix["since"]),
                          ("7.42", "7.42a", "超凡入圣～冠绝一世", 12345, True))
         drow = ix["heroes"][0]
+        self.assertIn("小黑", drow["aliases"])
+        self.assertIn("PA", ix["heroes"][1]["aliases"])
         self.assertEqual((drow["name"], drow["en"], drow["attr"], drow["games"]), ("卓尔游侠", "Drow Ranger", "agi", 13220))
         self.assertGreater(drow["wr"], 50)
 

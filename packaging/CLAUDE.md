@@ -15,6 +15,8 @@
 
 ## 产物
 
+`electron()` 也复制 `extensions.js`、`extensions-preload.js`、`commentary-preload.js` 和 `filmcraft.js`。安装包不含编辑器本体，用户可在「扩展」里按需安装（第 106、107 节）。
+
 - `build/Dota选人助手/`：`Dota选人助手.exe` + `_internal/`（PyInstaller）、`ui/`（Electron）、`web/` `knowledge/` `data/`、`config.example.toml`（第一次启动复制成 `config.toml`）、`README.md` 和 `docs/USAGE.md`（保留相对链接）。
 - `build/Dota选人助手-<版本>.zip`；版本号 = 日期 + git 短哈希（有未提交改动会带「-改动未提交」）。`build/` 不进 git。
 

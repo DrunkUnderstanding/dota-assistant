@@ -39,8 +39,9 @@
 ## 注意事项 / 坑
 
 - 机器上没有 `D:\dota-golden` 时快照跑不了（HANDOFF 第 2 节当前状态里记过一次「这台机器没有 `D:\dota-golden`，没跑」）：报告里要说明没跑。
-- golden 的 G4 比单测更严：`sentinel.KNOWN` 的 `shots/gsi/` 豁免不适用，任何真实目录变化都算失败。
+- golden 和单测的 G4 都检查整个运行目录，包括 `shots/gsi/`，玩家数据有任何变化都算失败。
 - `browser_check.py` 从仓库只读复制 `data/` `knowledge/` `web/` 等到临时目录，不带 `config.toml`（token / AI Key 清空），可以在玩家开着助手打游戏时跑。
+- `browser_console.mjs` 还会核对选人面板的 10 个输入框是否完整显示在头像下方，防止公共样式裁掉编辑区。
 - `docs/refactor/uitest/` 下还有真鼠标 / CDP 的 UI 测试脚本（不在 `tools/` 里）。
 
 ## 设计记录（原「相关 HANDOFF 节」）

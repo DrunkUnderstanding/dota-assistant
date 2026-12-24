@@ -46,6 +46,20 @@ for (const p of pages) {
   const body = r?.result?.value;
   p.text = typeof body === 'string' ? body.length : -1;
   p.sample = typeof body === 'string' ? body.replace(/\s+/g, ' ').slice(0, 160) : '';
+  // 页面有文字也可能看不见输入框。头像和名字必须都在编辑格内，避免被叠加层的固定尺寸裁掉。
+  if (new URL(p.url).pathname === '/panel.html') {
+    const check = await p.send('Runtime.evaluate', { expression: `(() => {
+      const inputs = [...document.querySelectorAll('.team .slots input')];
+      return inputs.length === 10 && inputs.every((input) => {
+        const slot = input.parentElement.getBoundingClientRect();
+        const field = input.getBoundingClientRect();
+        const art = input.parentElement.querySelector('.slot-art')?.getBoundingClientRect();
+        return art && art.height > 0 && field.height > 0 && field.width > 0 &&
+          field.top >= art.bottom - 1 && field.bottom <= slot.bottom + 1 && field.right <= slot.right + 1;
+      });
+    })()`, returnByValue: true });
+    if (check.result?.value !== true) p.errors.push('阵容编辑区缺少格子，或英雄名输入框被裁掉');
+  }
   p.ws.close();
   // 关掉标签页：页面的 SSE 长连接占着浏览器对同一主机的 6 条连接，不关下一批页面加载不出来（browser_check.py 分批开）
   await fetch(`${base}/json/close/${p.target}`).catch(() => {});

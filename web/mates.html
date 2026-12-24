@@ -5,27 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dota 选人助手 · 队友战绩</title>
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="mates.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>队友战绩</div>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-16a4 4 0 0 1 0 8m2 2a5 5 0 0 1 4 5v1"/></svg>队友战绩</div>
   <form class="mt-form" id="form" autocomplete="off">
-    <input id="code" inputmode="numeric" spellcheck="false" placeholder="好友代码（也能粘 Steam ID 或 OpenDota / STRATZ / Dotabuff 个人页链接）">
+    <label class="mt-find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input id="code" type="search" inputmode="numeric" spellcheck="false" placeholder="输入好友代码、Steam ID 或个人页链接" aria-label="好友代码、Steam ID 或个人页链接" title="支持 OpenDota、STRATZ 和 Dotabuff 个人页链接" aria-keyshortcuts="/">
+      <kbd>/</kbd>
+    </label>
     <button class="btn btn-primary" type="submit">查询</button>
   </form>
 </header>
 
 <main class="mt-main">
-  <aside class="card mt-side">
-    <div class="card-head"><h2>查过的人</h2><span class="card-hint">最多记 8 个</span></div>
+  <aside class="mt-side">
+    <div class="card-head"><h2>查询历史</h2><span class="card-hint" id="count" title="最多保留 8 人"></span></div>
     <div class="mt-people" id="people"></div>
   </aside>
-  <section class="mt-view" id="view"></section>
+  <section class="mt-view" id="view"><div class="mt-blank">正在加载查询历史…</div></section>
 </main>
 
-<footer class="footer" id="footer">数据来自 OpenDota；常打位置和 STRATZ 评分来自 STRATZ（要在设置里填 token，没填就不显示）。和游戏里看他的比赛记录一样，对方没公开比赛数据就查不到。</footer>
+<footer class="footer" id="footer" role="status">OpenDota 仅提供公开战绩。设置 STRATZ token 后可查看常打位置和 STRATZ 评分。</footer>
 <script type="module" src="mates.js"></script>
 </body>
 </html>

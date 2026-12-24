@@ -215,6 +215,7 @@ class Service:
                 "matches": st["matches"], "days": st.get("days"), "fetched_at": st.get("fetched_at"),
                 "rank": "～".join(dict.fromkeys(ranks)) or "全部段位", "min_pair": MIN_PAIR,
                 "heroes": [{"id": i, "name": self._db.by_id[i].name_cn, "en": self._db.by_id[i].name_en,
+                            "aliases": self._db.aliases[i],
                             "attr": self._db.by_id[i].attr, "wr": round(sigmoid(eng.base[i]) * 100, 1),
                             "games": eng.games[i]} for i in self._ids],
             }
