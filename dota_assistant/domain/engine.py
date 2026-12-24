@@ -261,6 +261,7 @@ class Engine:
         self.cold_rate = rates[COLD_RANK - 1] if len(rates) >= COLD_RANK else 0.0   # 冷门打折门槛；英雄不够 COLD_RANK 个时不打折
         self.base = {h: logit((wins[h] + 50) / (games[h] + 100)) for h in games}
         self._adv: dict[tuple[int, int], float] = {}
+        self._counter_order: dict[int, list[int]] = {}
 
     def advantage(self, h: int, e: int) -> float:
         """h 对上 e 的克制优势（logit，正 = h 克 e）"""
@@ -325,13 +326,15 @@ class Engine:
 
     def counter_risk(self, h: int, taken: set[int], remaining: int) -> tuple[float, list[tuple[int, float]]]:
         """(扣分, [(最克 h 的还没被选的英雄 id, 优势)])。remaining = 对面还剩几手"""
-        pool = [(self.advantage(e, h), e) for e in self.base
-                if e != h and e not in taken and self.games.get(e, 0) >= MIN_GAMES]
-        top = sorted(pool, reverse=True)[:RISK_TOP]
-        counters = [(e, v) for v, e in top]
-        if not top or remaining <= 0:
+        # 同一份统计里克星顺序固定（同分按 id 降序），换位置、猜最后一手时只需跳过已选和禁用的英雄。
+        if h not in self._counter_order:
+            pool = (e for e in self.base if e != h and self.games.get(e, 0) >= MIN_GAMES)
+            self._counter_order[h] = sorted(pool, key=lambda e: (self.advantage(e, h), e), reverse=True)
+        available = (e for e in self._counter_order[h] if e not in taken)
+        counters = [(e, self.advantage(e, h)) for e in itertools.islice(available, RISK_TOP)]
+        if not counters or remaining <= 0:
             return 0.0, counters
-        return W_RISK * remaining * sum(v for v, _ in top) / len(top), counters
+        return W_RISK * remaining * sum(v for _, v in counters) / len(counters), counters
 
     def fits(self, hero: Hero, position: int) -> bool:
         share = self.position_share(hero.id, position)

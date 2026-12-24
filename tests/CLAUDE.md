@@ -32,6 +32,7 @@
 | `test_kb.py` `test_gameplan.py` `test_llm.py` | 知识库、AI 打法（不调大模型）、AI 来源 + `config.toml` 写回 |
 | `test_vision.py` `test_grid.py` `test_roles.py` `test_capture.py` | 顶栏识别（合成截图）、网格认禁用 + 资源解码、认位置（假 OCR）、截屏 |
 | `test_live.py` | GSI 服务（模拟 POST）、播报文案、找 Dota 目录 |
+| `test_live_improvements.py` `test_draft_improvements.py` | 快照与操作完成顺序、失败恢复、取消任务、克星排序和动态禁用 |
 | `test_webui.py` | 结构化视图、`Live` 主控各流程、本地服务（含路径穿越）、SSE |
 | `test_log.py` `test_upgrade.py` `test_nokey.py` | 日志、更新助手本身、不填 key 也能用 |
 | `test_startup.py` | 一键启动的后台更新、补丁切换、缓存保护和 OpenDota 限速重试 |
@@ -39,7 +40,7 @@
 
 ## 辅助文件
 
-- `tests/tools/sentinel.py`：记运行目录里玩家数据（`data` `shots` `logs` `templates` `config.toml` `calibration.json`）的文件清单，前后比；`tools/check_isolation.py` 和 `tools/golden/run.py` 都用。`KNOWN` 里登记了已知的 `shots/gsi/`（`test_live` 的 GSI 测试会写真实目录，报出来但不算 G4 失败）。
+- `tests/tools/sentinel.py`：记运行目录里玩家数据（`data` `shots` `logs` `templates` `config.toml` `calibration.json`）的文件清单，前后比。`tools/check_isolation.py` 和 `tools/golden/run.py` 都检查所有变化，包括 `shots/gsi/`。`test_live` 的 GSI 测试在临时目录写入并核对模拟推送。
 - `tests/data/live_api.json`：`Live` 全部方法 / 属性的名字 + 签名基线。确实有意改了接口才更新：`set UPDATE_LIVE_API=1 && python -m unittest tests.test_smoke`。
 
 ## 怎么跑
