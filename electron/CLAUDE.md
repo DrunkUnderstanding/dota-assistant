@@ -23,7 +23,7 @@
 
 | 窗口 | 页面 | 特性 |
 |---|---|---|
-| 叠加层 | `/overlay.html` | 透明、置顶、鼠标穿透、不抢焦点；点锁（或 F7）解锁后可拖动（能拖到别的屏）、拉右边 / 下边 / 右下角改宽高；固定状态下只有锁和 × 接点击 |
+| 叠加层 | `/overlay.html` | 透明、置顶、不抢焦点；点锁（或 F7）解锁后可拖动、拉边改大小；Windows 固定时整张选人卡片接鼠标，卡片外穿透，局内提醒只接可交互区域 |
 | 游戏画面野点 | `/world.html` | 透明置顶不抢焦点、**一直点穿**，盖满 Dota 所在的屏（`createWorld`）；`setContentProtection(true)` 不进截图 |
 | 小地图野点 | `/minimap.html?scale=…&left=…&top=…` | 透明置顶不抢焦点、**一直点穿**（没有可点的东西），按 config 的 `minimap_x / y / size` 盖住 Dota 小地图 + 四周留边（`createMinimap`），放在 Dota 所在的屏；`setContentProtection(true)` 不进截图 |
 | 买活 / 大招计时条 | `/topbar.html?scale=…` | 同样透明置顶不抢焦点，盖在屏幕最上面一条（游戏顶栏）；只有小条和打开的菜单接鼠标；不能拖，放在 Dota 所在的屏（config 的 `monitor`），不跟着叠加层走 |
@@ -50,7 +50,7 @@
 
 ## 注意事项 / 坑
 
-- **穿透切换靠主进程每 30ms 看系统光标在不在页面报的可点区域里**，不靠页面 `mouseover` / `mouseout`（会循环补发 `mouseout`，按钮永远点不到，2026-10-22 实测出的问题，HANDOFF 第 14 节）。
+- **Windows 选人卡片**：`overlay:hit-rects` 第二项是可见卡片外框，`setCardShape` 用 `setShape` 同时裁剪画面和鼠标区域；隐藏、解锁、换成局内提醒时恢复完整窗口（第 109 节）。局内提醒、顶栏和不支持裁剪时仍每 30ms 判断光标位置，不能用 `mouseover` / `mouseout` 切换穿透（第 14 节）。
 - `MIN_WIDTH = 400` 要和 Python 的 `app/live/consts.OVERLAY_WIDTH` 下限一致；`MIN_HEIGHT = 160`；`TOPBAR_HEIGHT = 410`（按 1080 高屏幕上顶栏、小条、右键菜单的位置算的）。
 - 窗口始终收在它所在的那块屏里面（松手时光标在哪块屏就算哪块）；4K 200% 缩放下曾伸出屏幕被切，已收回屏内（HANDOFF 第 12 节）。
 - 多屏 + 不同缩放没测过；`monitor` 编号 mss 和 Electron `screen.getAllDisplays()` 各自解释，顺序可能不一致（HANDOFF 第 8 节）。

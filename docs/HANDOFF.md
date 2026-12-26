@@ -37,7 +37,7 @@
 | 禁用识别（选人网格红斜线） | 🟡 | 11-06 / 11-07 天梯里认错格、漏报黑鸟（旧图排列过期；鼠标停在英雄上的放大卡片盖住格子），改成边用边核对、跳过被盖住的格子 + 自动截图，下一局看 `shots/grid/`（第 65、66 节） | [vision](../dota_assistant/vision/NOTES.md) |
 | 对面分路 + 对线打法、剩余位置、机制说明 / 「如果选 X」 | 🟡 | 没在真实选人 / Electron 里看过 | [domain](../dota_assistant/domain/NOTES.md) |
 | 这局不想玩、对面最后一手（猜）、叠加层上改位置（含标题栏改我的位置、和队友对调，第 77 节） | 🟡 | 真实选人里没用过 | [domain](../dota_assistant/domain/NOTES.md) |
-| 叠加层 + 控制面板（网页 + Electron）、上下滚 / 收起 | ✅ / 🟡 | 阵容格支持打字或按属性点头像选人（第 103、108 节），待实战验证游戏上方显示及副屏拖动 | [web](../web/NOTES.md)、[electron](../electron/NOTES.md) |
+| 叠加层 + 控制面板（网页 + Electron）、上下滚 / 收起 | ✅ / 🟡 | 阵容格支持打字或按属性点头像选人（第 103、108 节）；Windows 选人卡片直接接鼠标（第 109 节），待实战验证点击及副屏拖动 | [web](../web/NOTES.md)、[electron](../electron/NOTES.md) |
 
 **局内**
 
@@ -260,3 +260,4 @@
 | 106 | 控制面板扩展管理与 FilmCraft 可选安装 | [electron/NOTES](../electron/NOTES.md) |
 | 107 | 录像解说：本机对线 / 死亡标记、手动备注、创建 FilmCraft 工程 | [app/NOTES](../dota_assistant/app/NOTES.md) |
 | 108 | 控制面板阵容格：直接输入英雄名或按属性点头像选人 | [web/NOTES](../web/NOTES.md) |
+| 109 | Windows 选人叠加层：卡片直接接鼠标，外部透明区域点穿 | [electron/NOTES](../electron/NOTES.md) |

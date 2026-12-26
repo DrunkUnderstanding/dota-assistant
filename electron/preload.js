@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('overlayShell', {
   setLocked: (locked) => ipcRenderer.send('overlay:locked', !!locked),
-  setHitRects: (rects) => ipcRenderer.send('overlay:hit-rects', rects),
+  setHitRects: (rects, card = null) => ipcRenderer.send('overlay:hit-rects', rects, card),
   dragStart: () => ipcRenderer.send('overlay:drag', true),
   dragEnd: () => ipcRenderer.send('overlay:drag', false),
   resizeStart: (mode) => ipcRenderer.send('overlay:resize', mode),   // 'w' 宽 / 'h' 高 / 'wh' 宽高一起

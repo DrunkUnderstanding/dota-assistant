@@ -5,8 +5,8 @@
 //           卡片右上角有把锁：点开（或按 F7）后整个窗口显示成一个金色虚线框，按住框里任意处拖动（能拖到别的屏），
 //           按住右边 / 下边 / 右下角的拉手改宽 / 高 / 两样一起，再点一下锁固定、恢复穿透；
 //           拖完把位置、大小和所在的屏报给 Python 存起来。窗口始终收在它所在的那块屏里面（松手时光标在哪块屏就算哪块）。
-//           固定状态下只有按钮（锁、×）接点击，其余地方照样穿透。
-//           「哪里接鼠标」由页面报可点区域，主进程每 30ms 看系统光标在不在区域里来切换穿透。
+//           Windows 固定时按选人卡片裁剪窗口，卡片直接接点击，透明区穿透。
+//           局内提醒和顶栏只接按钮，主进程每 30ms 看系统光标在不在页面报的区域里来切换穿透。
 //           不靠页面的 mouseover / mouseout：窗口一从穿透切到接鼠标，Chromium 就会补发一次 mouseout，
 //           页面以为鼠标离开了按钮又切回穿透，按钮永远点不到（2026-10-22 实测出的问题）。
 //   买活 / 大招计时条：和叠加层一样透明、置顶、不抢焦点，盖在屏幕最上面一条（游戏顶栏），每个英雄头像下面一个买活小条、对面的再加一个大招小条；
@@ -34,13 +34,14 @@ let panel = null;
 let display = null;      // 叠加层所在的屏：默认 config 里的 monitor，拖到别的屏就换成那块（存那块屏左上角，下次启动找回来）；位置按它的比例存
 let gameDisplay = null;  // Dota 所在的屏（config 里的 monitor），买活 / 大招计时条放这块，不跟着叠加层走
 let userHeight = null;   // 拉过的高度；null = 没拉过，窗口到屏幕底
-let locked = true;       // 固定：只有锁和 × 接鼠标；解锁：整张卡片都接（好拖动）
+let locked = true;       // 解锁时可拖动、改大小
 let drag = null;         // 拖动中：{ dx, dy, timer }
 let resize = null;       // 改大小中：{ mode: 'w' 宽 | 'h' 高 | 'wh' 都改, dx, dy, timer }
 const MIN_WIDTH = 400;   // 选人推荐不缩小（放不下上下滚），再窄卡片就挤出界、「针对这局」的四字名被截断（无头浏览器量的：380 不出界、400 名字完整）；
                          // Python 那边 consts.OVERLAY_WIDTH 同一个下限
 const MIN_HEIGHT = 160;  // 再矮卡片缩到最小也放不下几行
-let hitRects = [];       // 页面报来的可点区域（窗口内 CSS 像素 = 逻辑像素）：固定时是锁和 ×，解锁时是整个窗口
+let hitRects = [];       // 页面报来的可点区域（窗口内 CSS 像素 = 逻辑像素）
+let cardShape = null;    // Windows 原生窗口区域，仅在固定且显示选人卡片时使用
 let grabbing = false;    // 窗口现在是否接鼠标
 let topbar = null;       // 买活计时条
 let topbarRects = [];    // 它的可点区域（小条）
@@ -294,12 +295,28 @@ function cursorOnHitRects() {
   return hitRects.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 }
 
+// setShape 同时裁剪画面和鼠标区域，必须用完整卡片，不能只传按钮。退出选人时清掉裁剪。
+function setCardShape(card) {
+  if (process.platform !== 'win32') return;
+  const next = locked && card && [card.x, card.y, card.width, card.height].every(Number.isInteger)
+    && card.width > 0 && card.height > 0 ? card : null;
+  if (JSON.stringify(next) === JSON.stringify(cardShape)) return;
+  try {
+    overlay.setShape(next ? [next] : []);
+    if (!cardShape || !next) log('INFO', next ? '选人卡片接收鼠标' : '退出选人卡片鼠标区域');
+    cardShape = next;
+  } catch (err) {
+    cardShape = null;
+    log('WARN', '设置选人卡片区域失败，按按钮位置切换穿透', String(err));
+  }
+}
+
 function applyMouse() {
   if (!overlay || overlay.isDestroyed()) return;
-  const want = !!drag || !!resize || cursorOnHitRects();
+  const want = !!cardShape || !locked || !!drag || !!resize || cursorOnHitRects();
   if (want === grabbing) return;
-  grabbing = want;
   overlay.setIgnoreMouseEvents(!want);
+  grabbing = want;
 }
 
 function startDrag() {
@@ -387,7 +404,7 @@ ipcMain.on('overlay:locked', (e, v) => {
   log('INFO', locked ? '叠加层固定' : '叠加层解锁');
   if (locked) { stopDrag(); stopResize(); }
 });
-ipcMain.on('overlay:hit-rects', (e, rects) => {
+ipcMain.on('overlay:hit-rects', (e, rects, card) => {
   if (!Array.isArray(rects)) return;
   if (topbar && !topbar.isDestroyed() && e.sender === topbar.webContents) {
     topbarRects = rects.filter((r) => [r.x, r.y, r.w, r.h].every(Number.isFinite));
@@ -396,6 +413,7 @@ ipcMain.on('overlay:hit-rects', (e, rects) => {
   }
   if (!fromOverlay(e)) return;
   hitRects = rects.filter((r) => [r.x, r.y, r.w, r.h].every(Number.isFinite));
+  setCardShape(card);
   applyMouse();
 });
 ipcMain.on('overlay:drag', (e, on) => {

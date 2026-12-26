@@ -31,7 +31,7 @@
 
 - 收：SSE `/api/events` 推完整快照（`Live.snapshot()`）；`/api/heroes`（帮认 / 补全）、`/api/config`（叠加层配置）、`/api/mates`、`/api/match/<编号>?p=`、`/api/counters`、`/api/counters/<英雄 id>`、`/api/counters/pairs`。
 - 发：`act('动作名', {...})` → `Live.action`；`panel.js` 的 `run`、`topbar.html` 的 `send` 是它的包装。动作清单见 [app/live/CLAUDE.md](../dota_assistant/app/live/CLAUDE.md)。
-- 和 Electron：通过 `window.overlayShell`（`electron/preload.js` 暴露）报固定 / 解锁、可点区域、开始 / 结束拖动、改大小。
+- 和 Electron：通过 `window.overlayShell`（`electron/preload.js` 暴露）报固定 / 解锁、可点区域、开始 / 结束拖动、改大小。`setHitRects(rects, card)` 的 `card` 只在固定且显示选人卡片时传外框，供 Windows 裁剪窗口（第 109 节）。
 
 ## 对应测试 / 检查
 
