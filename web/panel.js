@@ -1,7 +1,7 @@
 // 控制面板：把 Python 推来的快照画出来，把操作发回去。局面以 Python 那边为准，这里不存状态。
 import { act, connect, getJSON } from './api.js';
 import { openExtensions } from './extensions.js';
-import { applyOverlayStyle, bindOverlayClicks, esc, portrait, renderOverlay, searchHeroes } from './view.js';
+import { ATTRS, applyOverlayStyle, bindOverlayClicks, esc, portrait, renderOverlay, searchHeroes } from './view.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -36,10 +36,18 @@ for (const side of SIDES) {
   for (let i = 0; i < 5; i++) {
     box.insertAdjacentHTML('beforeend', `
       <div class="draft-slot" data-i="${i}">
-        <button class="slot-art" type="button" tabindex="-1" title="输入英雄名"><span class="plus">+</span></button>
+        <button class="slot-art" type="button" title="按属性选择英雄"><span class="plus">+</span></button>
         <input type="text" aria-label="${SIDE_NAME[side]}第 ${i + 1} 格" autocomplete="off" spellcheck="false" placeholder="第 ${i + 1} 格">
+        <button class="slot-change" type="button" aria-haspopup="dialog" aria-label="更换${SIDE_NAME[side]}第 ${i + 1} 格的英雄" title="按属性更换英雄">换人</button>
       </div>`);
-    const input = $$('.draft-slot input', box)[i];
+    const slot = box.lastElementChild;
+    const input = $('input', slot);
+    const art = $('.slot-art', slot);
+    art.addEventListener('click', () => {
+      if (art.dataset.hero) openCounters(Number(art.dataset.hero));
+      else openPicker(side, i);
+    });
+    $('.slot-change', slot).addEventListener('click', () => openPicker(side, i));
     input.dataset.side = side;
     input.dataset.index = i;
     attachAutocomplete(input, (text) => commitSlot(side, i, text));
@@ -81,17 +89,17 @@ function paintSlots(s) {
       if (art.dataset.key === key) return;
       art.dataset.key = key;
       art.dataset.hero = slot.hero_id || '';
-      art.tabIndex = slot.hero_id ? 0 : -1;
-      art.setAttribute('aria-label', slot.hero_id ? `查看${slot.text}的克制关系` : `编辑${SIDE_NAME[side]}第 ${i + 1} 格`);
+      art.setAttribute('aria-label', slot.hero_id ? `查看${slot.text}的克制关系` : `为${SIDE_NAME[side]}第 ${i + 1} 格选择英雄`);
       const score = slot.score != null ? `<span class="slot-score">${slot.score.toFixed(2)}</span>` : '';
       art.innerHTML = slot.hero_id
         ? `<img src="${portrait(slot.hero_id)}" alt="${esc(slot.text)}">${score}`
         : (slot.valid ? '<span class="plus">+</span>' : '<span>未找到</span>') + score;
-      art.title = [slot.hero_id ? `${slot.text} · 查看克制和搭配` : '输入英雄名', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
+      art.title = [slot.hero_id ? `${slot.text} · 查看克制和搭配` : '按属性选择英雄', slot.score != null ? `相似度 ${slot.score.toFixed(2)}` : '']
         .filter(Boolean).join('\n');
     });
   }
   if (document.activeElement !== bans) bans.value = bans._sent = s.bans_text;
+  if (picker.open) syncPickerSlots();
 }
 
 // ---------- 设置 ----------
@@ -263,13 +271,6 @@ function openCounters(heroId, pairs = false) {
 }
 $('#btn-counters').addEventListener('click', () => openCounters());
 $('#btn-pairs').addEventListener('click', () => openCounters(null, true));
-for (const art of $$('.slot-art')) {
-  art.addEventListener('click', () => {
-    const id = Number(art.dataset.hero);
-    if (id) openCounters(id);
-    else art.nextElementSibling.focus();
-  });
-}
 // 点状态或底栏快捷键直接跳到对应设置。
 $('#status').addEventListener('click', (e) => {
   if (e.target.closest('.chip-dota')) {         // 没找到 Dota 目录：点状态直接去填
@@ -333,6 +334,84 @@ async function run(type, payload) {
   else if (type === 'refresh') showMessage('已按当前阵容重新推荐');
   else if (res.message) showMessage(res.message);
 }
+
+// ---------- 按属性选英雄。直接输入和点头像都通过 commitSlot 更新同一格 ----------
+const picker = $('#hero-picker');
+const pickerSearch = $('#picker-search');
+const pickerAttrs = $('#picker-attrs');
+const pickerGrid = $('#picker-grid');
+let pickerSlot;
+let pickerAttr = '';
+
+pickerAttrs.innerHTML = [['', '全部'], ...ATTRS].map(([key, label]) =>
+  `<button data-attr="${key}">${label}</button>`).join('');
+
+function openPicker(side, index) {
+  pickerSlot = { side, index };
+  pickerAttr = '';
+  pickerSearch.value = '';
+  $('#picker-title').textContent = `${SIDE_NAME[side]}第 ${index + 1} 格 · 选择英雄`;
+  drawPicker();
+  picker.showModal();
+}
+
+function drawPicker() {
+  for (const b of pickerAttrs.children) {
+    const active = b.dataset.attr === pickerAttr;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  }
+  const matches = searchHeroes(heroes, pickerSearch.value).filter((h) => !pickerAttr || h.attr === pickerAttr);
+  if (!pickerSearch.value.trim()) matches.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  const empty = heroes.length ? '没有匹配的英雄，试试切换属性或修改搜索词' :
+    heroCount ? '正在加载英雄…' : '暂无英雄列表，可关闭后直接输入英雄名';
+  pickerGrid.innerHTML = matches.map((h) => `
+    <button data-id="${h.id}" title="${esc(h.name)}（${esc(h.en)}）">
+      <img src="${portrait(h.id)}" alt="" loading="lazy"><span>${esc(h.name)}</span>
+    </button>`).join('') || `<p role="status">${empty}</p>`;
+  pickerGrid.scrollTop = 0;
+  syncPickerSlots();
+}
+
+// 识别结果随时可能更新，只改占用标记，保留筛选、滚动位置和鼠标下的英雄。
+function syncPickerSlots() {
+  if (!state) return;
+  const { side, index } = pickerSlot;
+  const current = state.slots[side][index];
+  $('#picker-clear').hidden = !current.text;
+  const taken = new Set(SIDES.flatMap((s) => state.slots[s].filter((slot) => slot !== current).map((slot) => slot.hero_id)));
+  for (const b of $$('button', pickerGrid)) {
+    const id = Number(b.dataset.id);
+    b.disabled = taken.has(id);
+    b.classList.toggle('current', id === current.hero_id);
+  }
+}
+
+function chooseHero(text) {
+  const { side, index } = pickerSlot;
+  picker.close();
+  commitSlot(side, index, text);
+}
+
+pickerAttrs.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  pickerAttr = b.dataset.attr;
+  drawPicker();
+  pickerSearch.focus();
+});
+pickerSearch.addEventListener('input', drawPicker);
+pickerSearch.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229 || e.key !== 'Enter' || !pickerSearch.value.trim()) return;
+  e.preventDefault();
+  $('button', pickerGrid)?.click();
+});
+pickerGrid.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b && !b.disabled) chooseHero($('span', b).textContent);
+});
+$('#picker-clear').addEventListener('click', () => chooseHero(''));
+$('#picker-close').addEventListener('click', () => picker.close());
 
 // ---------- 英雄名自动补全 ----------
 
@@ -673,10 +752,15 @@ connect((s) => {
   state = s;
   if (heroCount !== s.status.hero_count) {
     const count = heroCount = s.status.hero_count;
-    getJSON('/api/heroes').then((h) => { if (count === heroCount) heroes = h; })
+    getJSON('/api/heroes').then((h) => {
+      if (count !== heroCount) return;
+      heroes = h;
+      if (picker.open) drawPicker();
+    })
       .catch(() => {
         if (count !== heroCount) return;
         heroCount = null;
+        if (picker.open) drawPicker();
         showMessage('英雄列表加载失败，可直接输入完整英雄名', true);
       });
   }

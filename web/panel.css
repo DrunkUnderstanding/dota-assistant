@@ -105,6 +105,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; font-size: 14px; }
 .team-count { font: 12px var(--mono); }
 .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .draft-slot {
+  position: relative;
   background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
   overflow: hidden; transition: border-color .12s;
 }
@@ -125,6 +126,12 @@ h1, h2, h3 { margin: 0; font-weight: 600; font-size: 14px; }
   color: white; background: #101012bb; opacity: 0; transition: opacity .12s;
 }
 .has-hero .slot-art:is(:hover, :focus-visible)::after { opacity: 1; }
+.slot-change {
+  display: none; position: absolute; bottom: 34px; left: 3px; padding: 2px 6px; border-radius: 4px;
+  background: #101012ce; color: white; font-size: 11px; line-height: 16px;
+}
+.has-hero .slot-change { display: block; }
+.slot-change:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); }
 .slot-score { position: absolute; right: 3px; top: 3px; padding: 1px 4px; border-radius: 3px; background: #000b; color: var(--text); font: 10px var(--mono); }
 .draft-slot input, .bans input { width: 100%; background: transparent; outline: none; border: 0; padding: 0 4px; min-width: 0; }
 .draft-slot input { text-align: center; height: 31px; text-overflow: ellipsis; font-size: 12px; }
@@ -185,6 +192,38 @@ details[open] summary::after { transform: rotate(135deg); margin-top: -3px; }
   background: var(--surface); color: var(--text); box-shadow: 0 24px 64px #0008;
 }
 .dlg::backdrop { background: #0009; }
+
+/* 选英雄：只滚动头像区，搜索和属性始终在顶部。 */
+#hero-picker { width: 752px; height: 566px; padding: 14px 16px 0; }
+#hero-picker[open] { display: flex; flex-direction: column; gap: 12px; }
+#hero-picker header { display: flex; align-items: center; gap: 6px; }
+#picker-title { margin: 0 auto 0 0; font-size: 15px; }
+#picker-clear:hover { color: var(--bad); }
+#hero-picker #picker-search { flex: none; height: 36px; }
+#picker-attrs { background: var(--bg); }
+#picker-attrs [data-attr=str] { --attr: var(--dire); }
+#picker-attrs [data-attr=agi] { --attr: var(--radiant); }
+#picker-attrs [data-attr=int] { --attr: var(--syn); }
+#picker-attrs [data-attr=all] { --attr: var(--me); }
+#picker-attrs button:not([data-attr=""])::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--attr); margin-right: 5px;
+}
+#picker-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); align-content: start; gap: 10px 7px;
+  overflow-y: auto; scrollbar-gutter: stable; padding: 4px 4px 16px; margin-inline: -4px;
+}
+#picker-grid button { position: relative; min-width: 0; border-radius: 5px; background: var(--raised); }
+#picker-grid img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px 5px 0 0; }
+#picker-grid span { display: block; font-size: 12px; line-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#picker-grid button:is(:enabled:hover, :focus-visible) { background: var(--surface-3); outline: 2px solid var(--accent); outline-offset: 1px; }
+#picker-grid button:disabled { color: var(--muted); cursor: default; }
+#picker-grid button:disabled img { opacity: .35; }
+#picker-grid button:disabled::after, #picker-grid button.current::after {
+  content: "已选"; position: absolute; top: 3px; right: 3px; padding: 2px 4px; background: #131315dc; color: white; border-radius: 3px; font-size: 11px;
+}
+#picker-grid button.current::after { content: "当前"; color: var(--accent); }
+#picker-grid p { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 24px 0; }
+
 #extensions h3 { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; font-size: 15px; }
 #extensions .ext-state { font-size: 12px; font-weight: 400; color: var(--muted); }
 #extensions .ext-state.ready { color: var(--good); }

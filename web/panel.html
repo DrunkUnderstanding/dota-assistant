@@ -107,7 +107,7 @@
 
     <div class="section-head">
       <h2>当前阵容</h2>
-      <span class="card-hint">输入中文名、英文名或简称</span>
+      <span class="card-hint">点 ＋ 按属性选英雄，或直接输入名字、简称</span>
       <button class="btn btn-ghost" data-act="clear" title="清空双方阵容和禁用">
         <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></svg>清空
       </button>
@@ -186,6 +186,20 @@
   <span id="footer" role="status">正在连接助手…</span>
   <div id="shortcuts"></div>
 </footer>
+
+<dialog class="dlg" id="hero-picker" aria-labelledby="picker-title" closedby="any">
+  <header>
+    <h2 id="picker-title"></h2>
+    <button class="btn btn-ghost" id="picker-clear">清空此格</button>
+    <button class="btn btn-icon" id="picker-close" aria-label="关闭" title="关闭（Esc）">
+      <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+  <input id="picker-search" type="search" autocomplete="off" spellcheck="false" autofocus
+         placeholder="搜索中文名、英文名或简称" aria-label="搜索英雄">
+  <div id="picker-attrs" class="seg" role="group" aria-label="英雄属性"></div>
+  <div id="picker-grid"></div>
+</dialog>
 
 <dialog class="dlg" id="commands" aria-label="快捷操作">
   <label><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>

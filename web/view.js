@@ -88,7 +88,7 @@ function lineup(label, heroes, cls) {
 // 金色「?」= 这格有人选了但没认出；虚线「空」= 看着还没选；认出的头像点了也能改（认错了）。点开下面接「这格是谁」：
 // 先点属性再列这个属性的全部（和局内顶栏的菜单一样，玩家 2026-10-28 要的），候选顺序 Python 排好（选人网格里被选走的在前，再按像不像）
 const SIDE_CN = { radiant: '天辉', dire: '夜魇' };
-const ATTRS = [['str', '力量'], ['agi', '敏捷'], ['int', '智力'], ['all', '全才']];
+export const ATTRS = [['str', '力量'], ['agi', '敏捷'], ['int', '智力'], ['all', '全才']];
 let slotPick = null;       // 打开的「这格是谁」：{ side, i, attr, order, taken }；打开时定住候选，快照每秒更新也不在鼠标底下换按钮
 let heroIndex = null;      // id → { id, name, key, attr }，第一次打开时从 /api/heroes 拿
 function loadHeroes(root) {

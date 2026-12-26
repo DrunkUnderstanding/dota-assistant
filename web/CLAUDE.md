@@ -18,7 +18,7 @@
 | `topbar.html` | 买活 / 大招计时条：盖在游戏顶栏，每个英雄头像下面一个买活小条、对面的再加一个大招小条（右键菜单改等级 / 勾减冷却）；Dota 时钟正下方一块野区倒数「拉野 7」（快照 `jungle_bar`，页面自己挑下一件，不接鼠标，HANDOFF 第 59 节），再下面一行抢莲花（`jungle_bar.lotus`，第 61 节）；字前面放 `jungle_bar` 给的图标地址（封野眼、莲花治疗莲花在 `/items/`，屯野 / 拉野在 `img/jungle/`，第 62、63 节；`?preview=1&clock=-55` 看封野）；脚本内联；`?scale=` 按屏幕高度换算、`?preview=1` 塞假数据 |
 | `itembar.html` | 出装竖条（第 80 节）：贴 Dota 那块屏右边整局挂着，整个窗口点穿；快照 `item_bar`（`itembuild.bar`）：下一件放大 + 购买比例 + 「差 1600」/「钱够了」（钱够了整条亮起、金框闪两下，平时半透明）、之后 3 件（少买的灰掉 + 红字）、横线下面对面阵容的针对装（对面头像 + 这局比例 + 「平时 24」）；没有卡片底板，图标描黑边、字描黑影；脚本内联；`?scale=` 按屏幕高度缩放，`?preview=1` 塞假数据 |
 | `img/jungle/` | 野区倒数的图标：`camp.png`（小地图小野野点，染成游戏里的黄色）、`creep_radiant.png` / `creep_dire.png`（近战小兵头像）；Liquipedia Commons 的游戏原图（dota2 gameasset），第 63 节 |
-| `panel.html` + `panel.js` + `panel.css` | 控制面板（关闭即退出助手）。侧栏和 Ctrl+K 快捷操作、10 个 `.draft-slot` 编辑格、位置 / 阵营 / 识别模式、右侧预览和叠加层设置、底栏热键和设置窗口 |
+| `panel.html` + `panel.js` + `panel.css` | 控制面板（关闭即退出助手）。侧栏和 Ctrl+K 快捷操作、10 个 `.draft-slot` 编辑格（名字补全或 `#hero-picker` 按属性选人，第 108 节）、位置 / 阵营 / 识别模式、右侧预览和叠加层设置、底栏热键和设置窗口 |
 | `mates.html` + `mates.js` + `mates.css` | 侧栏打开队友战绩独立页。左边查询历史，右边简况和最近 20 局，点一局看整局。地址栏 `#p=好友代码[&m=比赛编号]` |
 | `counters.html` + `counters.js` + `counters.css` | 英雄克制与搭配共用窗口（第 95、97、101、103 节），从侧栏、Ctrl+K 或已选英雄头像打开。左边头像网格和搜索，右边克制两栏（`#英雄id`，点机制理由看官方原句）或同队组合榜（`#pairs` 每页 100 组，`#pairs/英雄id` 列全搭档，独立筛局数、按加成或胜率排序、搜搭档） |
 | `view.js` | 叠加层内容的渲染（`renderOverlay` / `applyOverlayStyle` / `bindOverlayClicks` / `portrait` / `esc`），叠加层窗口和控制面板预览共用；装备图标片段（`★` 针对这局、`·` 之后常见、`✚` 按死法补、`✕` 别买、`✓` 已有，和 `domain/itembuild.py` 同一套记号）；出装一排图标（`tileHTML`，有 `usual` 时下面多一行「平时 24」、`less` 灰掉 + 红字，第 80 节）、头像 + 技能图标、小标签、柱子、进度条；`short` 行整句放 `title` 悬停（第 78 节） |

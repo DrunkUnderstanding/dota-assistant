@@ -59,6 +59,31 @@ for (const p of pages) {
       });
     })()`, returnByValue: true });
     if (check.result?.value !== true) p.errors.push('阵容编辑区缺少格子，或英雄名输入框被裁掉');
+    // 只试筛选和取消，不提交到正在回放的阵容。
+    const picker = await p.send('Runtime.evaluate', { expression: `(async () => {
+      const heroes = await (await fetch('/api/heroes')).json();
+      document.querySelector('.draft-slot:not(.has-hero) .slot-art').click();
+      const dialog = document.querySelector('#hero-picker');
+      const ids = () => [...dialog.querySelectorAll('#picker-grid button')].map(b => Number(b.dataset.id));
+      if (!dialog.open || !heroes.length || ids().length !== heroes.length) return false;
+      for (const attr of ['str', 'agi', 'int', 'all']) {
+        dialog.querySelector('[data-attr="' + attr + '"]').click();
+        const expected = heroes.filter(h => h.attr === attr);
+        const actual = new Set(ids());
+        if (actual.size !== expected.length || !expected.every(h => actual.has(h.id))) return false;
+      }
+      const pa = heroes.find(h => h.name === '幻影刺客');
+      dialog.querySelector('[data-attr="' + (pa.attr === 'agi' ? 'str' : 'agi') + '"]').click();
+      const search = dialog.querySelector('#picker-search');
+      search.value = 'PA';
+      search.dispatchEvent(new Event('input'));
+      if (ids().length) return false;
+      dialog.querySelector('[data-attr="' + pa.attr + '"]').click();
+      const ok = ids().length === 1 && ids()[0] === pa.id;
+      dialog.querySelector('#picker-close').click();
+      return ok && !dialog.open;
+    })()`, awaitPromise: true, returnByValue: true });
+    if (picker.result?.value !== true) p.errors.push('阵容编辑区无法按属性选择、叠加简称搜索或关闭选人窗口');
   }
   p.ws.close();
   // 关掉标签页：页面的 SSE 长连接占着浏览器对同一主机的 6 条连接，不关下一批页面加载不出来（browser_check.py 分批开）
